@@ -9,8 +9,8 @@ export const GlobalStyle = createGlobalStyle`
     --border: rgba(148, 184, 255, 0.2);
     --border-strong: rgba(110, 231, 255, 0.45);
     --text-title: #f6f8ff;
-    --text-body: #b7c3e2;
-    --text-muted: #8494bd;
+    --text-body: #c9d4f2;
+    --text-muted: #aebadd;
     --accent: #6ee7ff;
     --accent-2: #9d8cff;
     --danger: #ff7a90;

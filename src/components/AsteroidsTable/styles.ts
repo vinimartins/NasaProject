@@ -84,7 +84,9 @@ export const NextPanel = styled(Panel)`
     margin: 1rem 0 0.2rem;
     font-variant-numeric: tabular-nums;
   }
-  .countdown-label { color: var(--text-muted); font-size: 0.82rem; }
+  .countdown-label { color: var(--text-muted); font-size: 0.85rem; }
+  .day-chart { margin-top: auto; padding-top: 1.3rem; }
+  .day-chart h3 { font-size: 0.95rem; font-weight: 700; }
 `;
 export const Stats = styled.div`
   display: grid;
@@ -118,7 +120,22 @@ export const Controls = styled(Panel)`
   }
   input::placeholder { color: var(--text-muted); }
   input:focus, select:focus { border-color: var(--border-strong); outline: none; box-shadow: 0 0 0 3px rgba(110,231,255,.18); }
+  .chips-row {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 0.75rem;
+    align-items: flex-start;
+    margin-top: 0.35rem;
+  }
+  .chips-row > :first-child { flex: 1 1 auto; min-width: 0; }
+  .chips-actions { display: flex; gap: 0.5rem; flex: 0 0 auto; }
+  .chips-actions button { min-height: 44px; padding: 0.5rem 0.95rem; font-size: 0.86rem; white-space: nowrap; }
   @media (max-width: 980px) { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 640px) {
+    .chips-row { flex-direction: column; }
+    .chips-actions { width: 100%; }
+    .chips-actions button { flex: 1; }
+  }
   @media (max-width: 540px) { grid-template-columns: 1fr; }
 `;
 export const Button = styled.button<{ active?: boolean }>`
@@ -135,26 +152,26 @@ export const Button = styled.button<{ active?: boolean }>`
 `;
 export const Chips = styled.div`
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  margin-top: 0.35rem;
-  button { min-height: 44px; }
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+  button { min-height: 44px; padding: 0.5rem 0.85rem; font-size: 0.86rem; white-space: nowrap; flex: 0 0 auto; }
 `;
 export const DayChart = styled.div`
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
   align-items: end;
-  gap: 0.55rem;
-  min-height: 132px;
-  margin-top: auto;
-  padding-top: 1.4rem;
-  div { text-align: center; color: var(--text-muted); font-size: 0.75rem; line-height: 1.45; }
+  gap: 0.45rem;
+  min-height: 128px;
+  padding-top: 0.6rem;
+  div { text-align: center; color: var(--text-body); font-size: 0.78rem; line-height: 1.45; min-width: 0; }
   div strong { color: var(--text-title); font-size: 0.85rem; }
   i {
     display: block;
     margin: 0 auto 0.5rem;
     width: min(2rem, 78%);
-    min-height: 6px;
+    min-height: 14px;
     border-radius: 999px 999px 0.3rem 0.3rem;
     background: linear-gradient(180deg, var(--accent), var(--accent-2));
     box-shadow: 0 8px 24px rgba(110, 231, 255, 0.22);
@@ -195,12 +212,22 @@ export const Card = styled.article<{ danger: boolean; selected?: boolean }>`
   .distance strong { font-size: 1.85rem; line-height: 1; font-variant-numeric: tabular-nums; }
   .distance span { color: var(--text-body); font-size: 0.85rem; }
   .meter {
-    height: 0.45rem; border-radius: 999px; overflow: hidden;
-    background: rgba(148, 184, 255, 0.14); margin-bottom: 1rem;
+    position: relative;
+    height: 0.45rem; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255,122,144,.55), rgba(110,231,255,.35));
+    margin: 0.35rem 0.35rem 0.3rem;
   }
   .meter i {
-    display: block; height: 100%; border-radius: inherit;
-    background: linear-gradient(90deg, var(--danger), var(--accent));
+    position: absolute; top: 50%;
+    width: 0.95rem; height: 0.95rem; border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--text-title);
+    border: 3px solid var(--accent);
+    box-shadow: 0 2px 10px rgba(0,0,0,.45);
+  }
+  .meter-scale {
+    display: flex; justify-content: space-between; gap: 0.5rem;
+    color: var(--text-muted); font-size: 0.72rem; margin-bottom: 1rem;
   }
   .metrics {
     display: grid; grid-template-columns: 1fr 1fr; gap: 0.7rem;
