@@ -10,7 +10,7 @@
     "react-dom": "^17.0.2",
     "react-loader-spinner": "^4.0.0",
     "react-modal": "^3.13.1",
-    "react-scripts": "4.0.3",
+    "react-scripts": "5.0.1",
     "styled-components": "^5.2.3",
     "web-vitals": "^1.0.1"
   },
@@ -60,5 +60,10 @@
       "last 1 firefox version",
       "last 1 safari version"
     ]
+  },
+  "overrides": {
+    "schema-utils@^4.0.0": {
+      "ajv": "^8.12.0"
+    }
   }
 }

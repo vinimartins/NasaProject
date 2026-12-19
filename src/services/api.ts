@@ -1,15 +1,76 @@
 import axios from "axios";
+import { Approach, dayKey } from "../domain/asteroids";
 
-const token = "dHibVheWA2fA9aXWNzoC1aMTeesGBnGMtbqZjhx6";
+const apiKey = process.env.REACT_APP_NASA_API_KEY || "DEMO_KEY";
 
-const weekMs = 1000 * 60 * 60 * 24 * 7;
-const todayObj = new Date();
-const todayMs = todayObj.getTime();
-const pastWeekObj = new Date(todayMs - weekMs);
+interface FeedNeo {
+  id: string;
+  name: string;
+  nasa_jpl_url: string;
+  is_potentially_hazardous_asteroid: boolean;
+  estimated_diameter: {
+    kilometers: {
+      estimated_diameter_min: number;
+      estimated_diameter_max: number;
+    };
+  };
+  close_approach_data: {
+    epoch_date_close_approach: number;
+    miss_distance: { kilometers: string };
+    relative_velocity: { kilometers_per_hour: string };
+  }[];
+}
 
-const todayStr = todayObj.toISOString().slice(0, 10);
-const pastWeekStr = pastWeekObj.toISOString().slice(0, 10);
+export interface OrbitalDetail {
+  orbitClass?: string;
+  periodDays?: string;
+  perihelionAu?: string;
+  aphelionAu?: string;
+  observations?: number;
+}
 
-export const nasaApi = axios.create({
-  baseURL: `https://api.nasa.gov/neo/rest/v1/feed?start_date=${pastWeekStr}&end_date=${todayStr}&api_key=${token}`,
-});
+function datePlus(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return dayKey(date);
+}
+
+export async function fetchApproaches(): Promise<Approach[]> {
+  const { data } = await axios.get<{
+    near_earth_objects: Record<string, FeedNeo[]>;
+  }>("https://api.nasa.gov/neo/rest/v1/feed", {
+    params: { start_date: datePlus(0), end_date: datePlus(6), api_key: apiKey },
+  });
+  return Object.values(data.near_earth_objects)
+    .flatMap((neos) =>
+      neos.flatMap((neo) =>
+        neo.close_approach_data.map((approach) => ({
+          id: `${neo.id}-${approach.epoch_date_close_approach}`,
+          name: neo.name,
+          hazardous: neo.is_potentially_hazardous_asteroid,
+          diameterMinKm: neo.estimated_diameter.kilometers.estimated_diameter_min,
+          diameterMaxKm: neo.estimated_diameter.kilometers.estimated_diameter_max,
+          approachAt: new Date(approach.epoch_date_close_approach),
+          distanceKm: Number(approach.miss_distance.kilometers),
+          velocityKmh: Number(approach.relative_velocity.kilometers_per_hour),
+          jplUrl: neo.nasa_jpl_url,
+        }))
+      )
+    )
+    .sort((a, b) => a.approachAt.getTime() - b.approachAt.getTime());
+}
+
+export async function fetchOrbitalDetail(approachId: string): Promise<OrbitalDetail> {
+  const neoId = approachId.split("-")[0];
+  const { data } = await axios.get(`https://api.nasa.gov/neo/rest/v1/neo/${neoId}`, {
+    params: { api_key: apiKey },
+  });
+  const orbit = data.orbital_data || {};
+  return {
+    orbitClass: orbit.orbit_class?.orbit_class_type,
+    periodDays: orbit.orbital_period,
+    perihelionAu: orbit.perihelion_distance,
+    aphelionAu: orbit.aphelion_distance,
+    observations: orbit.observations_used,
+  };
+}

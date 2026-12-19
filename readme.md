@@ -1,47 +1,40 @@
-![alt text](https://www.nasa.gov/sites/all/themes/custom/nasatwo/images/nasa-logo.svg)
+# Near-Earth Asteroids Tracker
 
-# Listagem de Asteroides próximos da terra em React!
+Interface em React + TypeScript que integra a NASA NeoWs API e mostra as
+aproximações de asteroides à Terra nos próximos 7 dias.
 
-## Passo 1 - Clone o repo
+## Funcionalidades
 
-```
-git clone https://github.com/vinimartins/NasaProject.git
-```
+- Radar semanal com a Terra no centro, anel da Lua e pontos clicáveis
+- Contagem regressiva da próxima passagem
+- Busca, ordenação, filtro por dia, potencialmente perigosos e favoritos
+- Gráfico de aproximações por dia
+- Detalhes orbitais NASA/JPL, comparação de tamanho e velocidade
+- Exportação CSV dos resultados filtrados
+- Horários no fuso `America/Sao_Paulo`
+- Layout responsivo para desktop e celular
 
-## Passo 2 - Instalação:
+## Rodar localmente
 
-```
-yarn install
-yarn start
-```
-
-## Passo 3 - Listagem de asteroides:
-
-![alt text](https://i.pinimg.com/originals/5f/5a/43/5f5a4370ef9b4b020c8078374962c47b.jpg)
-
-```
-Veja a listagem dos ultimos 7 dias
+```bash
+npm install
+npm start
 ```
 
-- Filtre por Nome
-- Filtre por Data
-- Veja se o asteroide é potencialmente perigoso
+Sem configuração, o app usa a chave pública limitada `DEMO_KEY` da NASA.
+Para uso contínuo, crie `.env.local`:
 
-<strong>Na listagem, podemos ver:</strong>
-
-```
-Estimativas em Quilômetro
+```bash
+REACT_APP_NASA_API_KEY=sua_chave_da_nasa
 ```
 
-<ul>
- <li>Diametro mínimo</li>
- <li>Diametro máximo</li>
- <li>Distancia da terra</li>
-</ul>
+Nunca versione uma chave real.
 
-## Link de demonstração:
-http://thick-chairs.surge.sh/
+## Testes e build
 
-## Obrigado
+```bash
+CI=true npm test -- --watchAll=false
+npm run build
+```
 
-Developed by Vinícius Manara Martins =)
+Developed by Vinícius Manara Martins.

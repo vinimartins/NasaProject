@@ -1,13 +1,15 @@
 import { Container, Content } from "./styles";
-import logoImg from "../../assets/a.gif";
-import secondImg from "../../assets/logo.jpg";
 
 export function Header() {
   return (
     <Container>
       <Content>
-        <img src={logoImg} alt="Nasa Api" />
-        <img src={secondImg} alt="Nasa Api" />
+        <p>React · NASA NeoWs API</p>
+        <h1>Near-Earth Asteroids Tracker</h1>
+        <span>
+          Aproximações dos próximos 7 dias, com radar, favoritos e detalhes
+          orbitais em horário de São Paulo.
+        </span>
       </Content>
     </Container>
   );

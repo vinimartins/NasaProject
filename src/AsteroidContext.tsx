@@ -1,61 +1,42 @@
-import { createContext, ReactNode, useEffect, useState } from "react";
-import { nasaApi } from "./services/api";
+import { createContext, ReactNode, useCallback, useEffect, useState } from "react";
+import { Approach } from "./domain/asteroids";
+import { fetchApproaches } from "./services/api";
 
-export interface NearEarthObjects {
-  id: string;
-  name: string;
-  is_potentially_hazardous_asteroid: boolean;
-  estimated_diameter: {
-    kilometers: {
-      estimated_diameter_min: number;
-      estimated_diameter_max: number;
-    };
-  };
-  close_approach_data: {
-    close_approach_date: string;
-    miss_distance: {
-      kilometers: string;
-    };
-  }[];
+interface AsteroidState {
+  items: Approach[];
+  loading: boolean;
+  error: string;
+  reload: () => void;
 }
 
-interface AsteroidApproaches {
-  element_count: number;
-  links: {
-    next: string;
-    prev: string;
-    self: string;
-  };
-  near_earth_objects: Record<string, NearEarthObjects[]>;
-}
+export const AsteroidContext = createContext<AsteroidState>({
+  items: [],
+  loading: true,
+  error: "",
+  reload: () => undefined,
+});
 
-interface AsteroidProviderProps {
-  children: ReactNode;
-}
+export function AsteroidProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<Approach[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-export const AsteroidContext = createContext<AsteroidApproaches | null>(null);
-
-export function AsteroidProvider(props: AsteroidProviderProps) {
-  const [asteroidSearched, setAsteroidSearched] =
-    useState<AsteroidApproaches | null>(null);
-  // useEffect(() => {
-  //   nasaApi.get("").then((res) => console.log(res.data));
-  // }, []);
-
-  useEffect(() => {
-    nasaApi
-      .get<AsteroidApproaches>("")
-      .then((response) => setAsteroidSearched(response.data));
+  const reload = useCallback(() => {
+    setLoading(true);
+    setError("");
+    fetchApproaches()
+      .then(setItems)
+      .catch(() =>
+        setError("Não foi possível carregar os dados da NASA agora. Tente novamente.")
+      )
+      .finally(() => setLoading(false));
   }, []);
 
+  useEffect(reload, [reload]);
+
   return (
-    <AsteroidContext.Provider value={asteroidSearched}>
-      {props.children}
+    <AsteroidContext.Provider value={{ items, loading, error, reload }}>
+      {children}
     </AsteroidContext.Provider>
   );
 }
-
-// chamada api
-/* 
-https://api.nasa.gov/neo/rest/v1/feed?start_date=2015-09-07&end_date=2015-09-08&api_key=dHibVheWA2fA9aXWNzoC1aMTeesGBnGMtbqZjhx6
- */

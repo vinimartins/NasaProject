@@ -1,34 +1,23 @@
 import styled from "styled-components";
 
 export const Container = styled.header`
-  background: black;
+  padding: 3.5rem 1rem 1rem;
 `;
-
 export const Content = styled.div`
-  max-width: 1120px;
+  max-width: 1180px;
   margin: 0 auto;
-
-  padding: 2rem 1rem 12rem; //32pixels height 16pixels padding laterais e 160pixels do padding em baixo
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  img {
-    max-width: 150px;
-    opacity: 0.8;
+  p {
+    color: var(--accent);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
   }
-  button {
-    font-size: 1rem;
-    color: #fff;
-    background: var(--blue-light);
-    border: 0;
-    padding: 0 2rem;
-    border-radius: 0.25rem;
-    height: 3rem;
-
-    transition: filter 0.2s;
-    &:hover {
-      filter: brightness(0.7);
-    }
+  h1 {
+    font-size: clamp(2.2rem, 6vw, 4.5rem);
+    line-height: 1.02;
+    margin: 0.75rem 0;
+    max-width: 800px;
   }
+  span { color: var(--text-body); display: block; max-width: 680px; }
 `;
