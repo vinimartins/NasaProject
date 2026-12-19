@@ -26,14 +26,14 @@ export function StellarBackground() {
       canvas.width = width * dpr; canvas.height = height * dpr;
       canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(260, Math.floor((width * height) / 9000));
+      const count = Math.min(420, Math.floor((width * height) / 5200));
       stars = Array.from({ length: count }, (_, i) => ({
         x: ((i * 2654435761) % 10000) / 10000,
         y: ((i * 2246822519) % 10000) / 10000,
         r: 0.5 + ((i * 97) % 100) / 70,
         depth: 0.25 + ((i * 57) % 100) / 130,
         phase: (i % 628) / 100,
-        hue: i % 9 === 0 ? 265 : i % 5 === 0 ? 195 : 220,
+        hue: i % 11 === 0 ? 265 : i % 4 === 0 ? 195 : i % 3 === 0 ? 210 : 225,
       }));
     };
 
@@ -44,6 +44,12 @@ export function StellarBackground() {
       if (pointer.intensity < 0.01) pointer.intensity = pointer.targetIntensity === 0 ? 0 : pointer.intensity;
       const active = finePointer && !reduced && pointer.intensity > 0.01;
       ctx.clearRect(0, 0, width, height);
+      const nebula = ctx.createRadialGradient(width * 0.22, height * 0.12, 0, width * 0.22, height * 0.12, width * 0.75);
+      nebula.addColorStop(0, "rgba(37,99,235,.20)");
+      nebula.addColorStop(0.45, "rgba(14,116,233,.08)");
+      nebula.addColorStop(1, "rgba(2,6,23,0)");
+      ctx.fillStyle = nebula;
+      ctx.fillRect(0, 0, width, height);
       const ox = (pointer.x - 0.5) * pointer.intensity, oy = (pointer.y - 0.5) * pointer.intensity;
       const px = pointer.x * width, py = pointer.y * height;
       for (const s of stars) {
@@ -58,6 +64,15 @@ export function StellarBackground() {
         ctx.shadowBlur = s.r > 1.4 || near > 0.25 ? 8 + near * 18 : 0;
         ctx.shadowColor = `hsla(${s.hue}, 95%, 75%, .8)`;
         ctx.fill();
+        if (s.r > 1.55) {
+          const arm = s.r * (5 + near * 5) * twinkle;
+          ctx.strokeStyle = `hsla(${s.hue}, 95%, 85%, ${0.28 + near * 0.4})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x - arm, y); ctx.lineTo(x + arm, y);
+          ctx.moveTo(x, y - arm); ctx.lineTo(x, y + arm);
+          ctx.stroke();
+        }
       }
       ctx.shadowBlur = 0;
       if (glowRef.current) {
