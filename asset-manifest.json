@@ -1,10 +1,10 @@
 {
   "files": {
-    "main.js": "/NasaProject/static/js/main.c20e330a.js",
+    "main.js": "/NasaProject/static/js/main.b7902cd5.js",
     "index.html": "/NasaProject/index.html",
-    "main.c20e330a.js.map": "/NasaProject/static/js/main.c20e330a.js.map"
+    "main.b7902cd5.js.map": "/NasaProject/static/js/main.b7902cd5.js.map"
   },
   "entrypoints": [
-    "static/js/main.c20e330a.js"
+    "static/js/main.b7902cd5.js"
   ]
 }
