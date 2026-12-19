@@ -1,0 +1,85 @@
+import { useEffect, useRef } from "react";
+import { Nebula, PointerGlow, StarCanvas, Wrapper } from "./styles";
+
+type Star = { x: number; y: number; r: number; depth: number; phase: number; hue: number };
+
+export function StellarBackground() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const finePointer = window.matchMedia("(pointer: fine)").matches;
+    let width = 0, height = 0, raf = 0;
+    let stars: Star[] = [];
+    const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35 };
+
+    const resize = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = window.innerWidth; height = window.innerHeight;
+      canvas.width = width * dpr; canvas.height = height * dpr;
+      canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.min(260, Math.floor((width * height) / 9000));
+      stars = Array.from({ length: count }, (_, i) => ({
+        x: ((i * 2654435761) % 10000) / 10000,
+        y: ((i * 2246822519) % 10000) / 10000,
+        r: 0.5 + ((i * 97) % 100) / 70,
+        depth: 0.25 + ((i * 57) % 100) / 130,
+        phase: (i % 628) / 100,
+        hue: i % 9 === 0 ? 265 : i % 5 === 0 ? 195 : 220,
+      }));
+    };
+
+    const draw = (time: number) => {
+      pointer.x += (pointer.tx - pointer.x) * 0.045;
+      pointer.y += (pointer.ty - pointer.y) * 0.045;
+      ctx.clearRect(0, 0, width, height);
+      const ox = (pointer.x - 0.5), oy = (pointer.y - 0.5);
+      for (const s of stars) {
+        const twinkle = reduced ? 0.75 : 0.55 + 0.45 * Math.sin(time / 900 + s.phase);
+        const x = s.x * width - ox * 26 * s.depth;
+        const y = s.y * height - oy * 26 * s.depth;
+        ctx.beginPath();
+        ctx.arc(x, y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${s.hue}, 90%, 88%, ${0.35 + twinkle * 0.6})`;
+        ctx.shadowBlur = s.r > 1.4 ? 8 : 0;
+        ctx.shadowColor = `hsla(${s.hue}, 95%, 75%, .8)`;
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      if (glowRef.current) {
+        glowRef.current.style.transform = `translate(${pointer.x * width}px, ${pointer.y * height}px) translate(-50%,-50%)`;
+        glowRef.current.style.opacity = finePointer && !reduced ? "1" : "0";
+      }
+      if (!reduced) raf = requestAnimationFrame(draw);
+    };
+
+    const onPointer = (e: PointerEvent) => {
+      pointer.tx = e.clientX / Math.max(width, 1);
+      pointer.ty = e.clientY / Math.max(height, 1);
+    };
+
+    resize();
+    draw(0);
+    window.addEventListener("resize", resize);
+    if (finePointer && !reduced) window.addEventListener("pointermove", onPointer, { passive: true });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", resize);
+      window.removeEventListener("pointermove", onPointer);
+    };
+  }, []);
+
+  return (
+    <Wrapper aria-hidden="true">
+      <Nebula />
+      <StarCanvas ref={canvasRef} />
+      <PointerGlow ref={glowRef} />
+    </Wrapper>
+  );
+}
