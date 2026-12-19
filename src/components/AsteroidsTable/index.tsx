@@ -16,6 +16,7 @@ import {
   velocityComparison,
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
+import { Radar3D } from "../Radar3D";
 import {
   Badge,
   Button,
@@ -59,6 +60,9 @@ export function AsteroidsTable() {
   const [selected, setSelected] = useState<Approach | null>(null);
   const [orbital, setOrbital] = useState<OrbitalDetail | null>(null);
   const [now, setNow] = useState(Date.now());
+  const [radar3d, setRadar3d] = useState(
+    () => !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
@@ -159,8 +163,15 @@ export function AsteroidsTable() {
           <p className="panel-sub">
             Cada ponto é uma aproximação futura dos próximos 7 dias. Quanto
             mais perto do centro, menor a distância (escala logarítmica, anéis
-            em distâncias lunares). Toque em um ponto para ver os detalhes.
+            em distâncias lunares). {radar3d ? "Arraste para girar, role para zoom e clique num ponto." : "Toque em um ponto para ver os detalhes."}
           </p>
+          <div role="group" aria-label="Modo do radar" style={{ display: "flex", gap: ".5rem", margin: ".4rem 0" }}>
+            <Button active={radar3d} onClick={() => setRadar3d(true)}>Radar 3D</Button>
+            <Button active={!radar3d} onClick={() => setRadar3d(false)}>Radar 2D</Button>
+          </div>
+          {radar3d ? (
+            <Radar3D points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} />
+          ) : (
           <svg viewBox="0 0 400 400" role="img">
             {RADAR_RINGS.map((lunar) => {
               const radius = radarRadius(lunar);
@@ -200,6 +211,7 @@ export function AsteroidsTable() {
               );
             })}
           </svg>
+          )}
           <div className="legend">
             <span><i style={{ background: "#6ee7ff" }} />Sem alerta</span>
             <span><i style={{ background: "#ff7a90" }} />Potencialmente perigoso</span>
