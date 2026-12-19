@@ -5,7 +5,7 @@ export const Container = styled.section`
   gap: 1.1rem;
   padding-bottom: 3.5rem;
 `;
-export const Panel = styled.div`
+export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   background: linear-gradient(160deg, rgba(24, 35, 78, 0.72), var(--panel));
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -192,7 +192,7 @@ export const Cards = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
 `;
-export const Card = styled.article<{ danger: boolean; selected?: boolean }>`
+export const Card = styled.article.attrs({ "data-pointer-surface": "card" })<{ danger: boolean; selected?: boolean }>`
   background: linear-gradient(165deg, rgba(26, 38, 84, 0.66), var(--panel));
   border: 1px solid ${({ danger, selected }) =>
     selected ? "var(--accent)" : danger ? "rgba(255,122,144,0.5)" : "var(--border)"};

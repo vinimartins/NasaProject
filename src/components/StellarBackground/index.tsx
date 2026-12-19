@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { isOverCardOrControl } from "./pointerSurface";
 import { Nebula, PointerGlow, StarCanvas, Wrapper } from "./styles";
 
 type Star = { x: number; y: number; r: number; depth: number; phase: number; hue: number };
@@ -16,7 +17,8 @@ export function StellarBackground() {
     const finePointer = window.matchMedia("(pointer: fine)").matches;
     let width = 0, height = 0, raf = 0;
     let stars: Star[] = [];
-    const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35 };
+    // intensity: 1 no fundo livre, 0 sobre cards/painéis/controles.
+    const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35, intensity: 0, targetIntensity: 0 };
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -38,15 +40,18 @@ export function StellarBackground() {
     const draw = (time: number) => {
       pointer.x += (pointer.tx - pointer.x) * 0.14;
       pointer.y += (pointer.ty - pointer.y) * 0.14;
+      pointer.intensity += (pointer.targetIntensity - pointer.intensity) * 0.12;
+      if (pointer.intensity < 0.01) pointer.intensity = pointer.targetIntensity === 0 ? 0 : pointer.intensity;
+      const active = finePointer && !reduced && pointer.intensity > 0.01;
       ctx.clearRect(0, 0, width, height);
-      const ox = (pointer.x - 0.5), oy = (pointer.y - 0.5);
+      const ox = (pointer.x - 0.5) * pointer.intensity, oy = (pointer.y - 0.5) * pointer.intensity;
       const px = pointer.x * width, py = pointer.y * height;
       for (const s of stars) {
         const twinkle = reduced ? 0.75 : 0.55 + 0.45 * Math.sin(time / 900 + s.phase);
         const x = s.x * width - ox * 64 * s.depth;
         const y = s.y * height - oy * 64 * s.depth;
-        const dist = Math.hypot(x - px, y - py);
-        const near = finePointer && !reduced ? Math.max(0, 1 - dist / 300) : 0;
+        // Sobre cards (active=false) pula distância/hover: sem custo por estrela.
+        const near = active ? Math.max(0, 1 - Math.hypot(x - px, y - py) / 300) * pointer.intensity : 0;
         ctx.beginPath();
         ctx.arc(x, y, s.r * (1 + near * 1.6), 0, Math.PI * 2);
         ctx.fillStyle = `hsla(${s.hue}, 95%, ${88 + near * 10}%, ${Math.min(1, 0.35 + twinkle * 0.6 + near * 0.5)})`;
@@ -57,24 +62,35 @@ export function StellarBackground() {
       ctx.shadowBlur = 0;
       if (glowRef.current) {
         glowRef.current.style.transform = `translate(${pointer.x * width}px, ${pointer.y * height}px) translate(-50%,-50%)`;
-        glowRef.current.style.opacity = finePointer && !reduced ? "1" : "0";
+        glowRef.current.style.opacity = finePointer && !reduced ? String(pointer.intensity) : "0";
       }
       if (!reduced) raf = requestAnimationFrame(draw);
     };
 
     const onPointer = (e: PointerEvent) => {
+      // Hover sobre card/painel/controle: congela o alvo e atenua até sumir.
+      if (isOverCardOrControl(e.target)) {
+        pointer.targetIntensity = 0;
+        return;
+      }
+      pointer.targetIntensity = 1;
       pointer.tx = e.clientX / Math.max(width, 1);
       pointer.ty = e.clientY / Math.max(height, 1);
     };
+    const onLeave = () => { pointer.targetIntensity = 0; };
 
     resize();
     draw(0);
     window.addEventListener("resize", resize);
-    if (finePointer && !reduced) window.addEventListener("pointermove", onPointer, { passive: true });
+    if (finePointer && !reduced) {
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      document.documentElement.addEventListener("pointerleave", onLeave);
+    }
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
       window.removeEventListener("pointermove", onPointer);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
     };
   }, []);
 
