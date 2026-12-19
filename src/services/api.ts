@@ -39,7 +39,7 @@ export async function fetchApproaches(): Promise<Approach[]> {
   const { data } = await axios.get<{
     near_earth_objects: Record<string, FeedNeo[]>;
   }>("https://api.nasa.gov/neo/rest/v1/feed", {
-    params: { start_date: datePlus(0), end_date: datePlus(6), api_key: apiKey },
+    params: { start_date: datePlus(0), end_date: datePlus(7), api_key: apiKey },
   });
   return Object.values(data.near_earth_objects)
     .flatMap((neos) =>

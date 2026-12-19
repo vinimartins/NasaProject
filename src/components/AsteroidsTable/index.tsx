@@ -3,10 +3,16 @@ import { AsteroidContext } from "../../AsteroidContext";
 import {
   Approach,
   LUNAR_DISTANCE_KM,
+  RADAR_RINGS,
   dayKey,
+  distanceMeterPercent,
   formatDateTime,
+  groupByDay,
+  layoutRadar,
+  radarRadius,
   sizeComparison,
   toCsv,
+  upcomingApproaches,
   velocityComparison,
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
@@ -80,17 +86,11 @@ export function AsteroidsTable() {
     };
   }, [selected]);
 
-  const days = useMemo(() => {
-    const grouped = new Map<string, number>();
-    items.forEach((item) => {
-      const key = dayKey(item.approachAt);
-      grouped.set(key, (grouped.get(key) || 0) + 1);
-    });
-    return Array.from(grouped.entries()).sort();
-  }, [items]);
+  const upcoming = useMemo(() => upcomingApproaches(items, now), [items, now]);
+  const days = useMemo(() => groupByDay(upcoming), [upcoming]);
 
   const filtered = useMemo(() => {
-    const result = items.filter(
+    const result = upcoming.filter(
       (item) =>
         item.name.toLowerCase().includes(search.toLowerCase()) &&
         (!day || dayKey(item.approachAt) === day) &&
@@ -104,10 +104,11 @@ export function AsteroidsTable() {
         ? b.diameterMaxKm - a.diameterMaxKm
         : a.approachAt.getTime() - b.approachAt.getTime()
     );
-  }, [items, search, day, hazardOnly, favoritesOnly, favorites, sort]);
+  }, [upcoming, search, day, hazardOnly, favoritesOnly, favorites, sort]);
 
-  const next = items.find((item) => item.approachAt.getTime() > now);
-  const closest = [...items].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const next = upcoming[0];
+  const closest = [...upcoming].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const radarPoints = useMemo(() => layoutRadar(filtered, now), [filtered, now]);
   const maxDayCount = Math.max(1, ...days.map(([, count]) => count));
 
   function clearFilters() {
@@ -156,37 +157,27 @@ export function AsteroidsTable() {
           <p className="panel-kicker">Radar da semana</p>
           <h2>Quem passa perto da Terra</h2>
           <p className="panel-sub">
-            Cada ponto é uma aproximação. Quanto mais perto do centro, menor a
-            distância. Toque em um ponto para ver os detalhes.
+            Cada ponto é uma aproximação futura dos próximos 7 dias. Quanto
+            mais perto do centro, menor a distância (escala logarítmica, anéis
+            em distâncias lunares). Toque em um ponto para ver os detalhes.
           </p>
           <svg viewBox="0 0 400 400" role="img">
-            {[
-              { lunar: 1, radius: 52 },
-              { lunar: 5, radius: 102 },
-              { lunar: 10, radius: 142 },
-              { lunar: 20, radius: 184 },
-            ].map(({ lunar, radius }) => (
-              <g key={lunar}>
-                <circle cx="200" cy="200" r={radius} fill="none" stroke="rgba(148,184,255,.28)" strokeDasharray={lunar === 1 ? "none" : "3 6"} />
-                <text x="204" y={200 - radius + 14} fill="#8494bd" fontSize="11">
-                  {lunar}× Lua
-                </text>
-              </g>
-            ))}
+            {RADAR_RINGS.map((lunar) => {
+              const radius = radarRadius(lunar);
+              return (
+                <g key={lunar}>
+                  <circle cx="200" cy="200" r={radius} fill="none" stroke="rgba(148,184,255,.32)" strokeDasharray="3 6" />
+                  <text x="205" y={200 - radius + 15} fill="#c9d4f2" fontSize="12" fontWeight="700" stroke="#040612" strokeWidth="3" paintOrder="stroke">
+                    {lunar}× Lua
+                  </text>
+                </g>
+              );
+            })}
             <circle cx="200" cy="200" r="30" fill="rgba(56,189,248,.16)" />
             <circle cx="200" cy="200" r="19" fill="#38bdf8" />
             <text x="200" y="205" textAnchor="middle" fill="#04101f" fontSize="12" fontWeight="800">Terra</text>
-            {filtered.map((item) => {
+            {radarPoints.map(({ item, x: cx, y: cy }) => {
               const lunar = item.distanceKm / LUNAR_DISTANCE_KM;
-              const radius = Math.min(188, 34 + Math.log10(1 + lunar) * 118);
-              const weekStart = items[0]?.approachAt.getTime() ?? item.approachAt.getTime();
-              const fraction = Math.min(
-                1,
-                Math.max(0, (item.approachAt.getTime() - weekStart) / (7 * 24 * 3600000))
-              );
-              const angle = fraction * Math.PI * 2 - Math.PI / 2;
-              const cx = 200 + Math.cos(angle) * radius;
-              const cy = 200 + Math.sin(angle) * radius;
               const isSelected = selected?.id === item.id;
               return (
                 <g key={item.id}>
@@ -227,21 +218,27 @@ export function AsteroidsTable() {
           <strong className="countdown">{countdown(next, now)}</strong>
           <span className="countdown-label">contagem regressiva ao vivo</span>
           <Stats>
-            <div><strong>{items.length}</strong><span>aproximações</span></div>
-            <div><strong>{items.filter((item) => item.hazardous).length}</strong><span>potencialmente perigosos</span></div>
+            <div><strong>{upcoming.length}</strong><span>aproximações</span></div>
+            <div><strong>{upcoming.filter((item) => item.hazardous).length}</strong><span>potencialmente perigosos</span></div>
             <div>
               <strong>{closest ? `${(closest.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")}×` : "—"}</strong>
               <span>distância lunar da mais próxima</span>
             </div>
           </Stats>
-          <DayChart aria-label="Aproximações por dia">
-            {days.map(([key, count]) => (
-              <div key={key}>
-                <i style={{ height: `${12 + (count / maxDayCount) * 72}px` }} />
-                {count}<br />{key.slice(8)}/{key.slice(5, 7)}
-              </div>
-            ))}
-          </DayChart>
+          <div className="day-chart">
+            <h3>Aproximações por dia</h3>
+            <DayChart
+              aria-label="Aproximações por dia"
+              style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}
+            >
+              {days.map(([key, count]) => (
+                <div key={key}>
+                  <i style={{ height: `${14 + (count / maxDayCount) * 86}px` }} />
+                  <strong>{count}</strong><br />{key.slice(8)}/{key.slice(5, 7)}
+                </div>
+              ))}
+            </DayChart>
+          </div>
         </NextPanel>
       </HeroGrid>
 
@@ -263,16 +260,20 @@ export function AsteroidsTable() {
           ★ Favoritos ({favorites.length})
         </Button>
         <Button onClick={clearFilters}>Limpar filtros</Button>
-        <Chips style={{ gridColumn: "1 / -1" }}>
-          <Button active={!day} onClick={() => setDay("")}>Todos os dias</Button>
-          {days.map(([key, count]) => (
-            <Button key={key} active={day === key} onClick={() => setDay(key)}>
-              {key.slice(8)}/{key.slice(5, 7)} · {count}
-            </Button>
-          ))}
-          <Button onClick={exportCsv} disabled={!filtered.length}>Exportar CSV</Button>
-          <Button onClick={reload}>Atualizar</Button>
-        </Chips>
+        <div className="chips-row">
+          <Chips aria-label="Filtrar por dia">
+            <Button active={!day} onClick={() => setDay("")}>Todos os dias</Button>
+            {days.map(([key, count]) => (
+              <Button key={key} active={day === key} onClick={() => setDay(key)}>
+                {key.slice(8)}/{key.slice(5, 7)} · {count}
+              </Button>
+            ))}
+          </Chips>
+          <div className="chips-actions">
+            <Button onClick={exportCsv} disabled={!filtered.length}>Exportar CSV</Button>
+            <Button onClick={reload}>Atualizar</Button>
+          </div>
+        </div>
       </Controls>
 
       {selected && (
@@ -300,7 +301,7 @@ export function AsteroidsTable() {
 
       <ResultsHead>
         <h2>Aproximações da semana</h2>
-        <p>{filtered.length} de {items.length} exibidas · horários de São Paulo</p>
+        <p>{filtered.length} de {upcoming.length} exibidas · horários de São Paulo</p>
       </ResultsHead>
       {!filtered.length ? (
         <Message>
@@ -331,7 +332,12 @@ export function AsteroidsTable() {
                 <span>a distância da Lua</span>
               </div>
               <div className="meter" aria-hidden="true">
-                <i style={{ width: `${Math.max(4, 100 - Math.min(96, (item.distanceKm / LUNAR_DISTANCE_KM) * 4))}%` }} />
+                <i style={{ left: `${distanceMeterPercent(item.distanceKm / LUNAR_DISTANCE_KM)}%` }} />
+              </div>
+              <div className="meter-scale" aria-hidden="true">
+                <span>1× Lua · perto</span>
+                <span>escala log</span>
+                <span>200× · longe</span>
               </div>
               <dl className="metrics">
                 <div>

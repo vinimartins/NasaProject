@@ -72,3 +72,104 @@ export function toCsv(items: Approach[]): string {
     ...rows,
   ].join("\n");
 }
+
+export const WINDOW_DAYS = 7;
+const DAY_MS = 24 * 3600000;
+
+/** Janela única do site: de agora até 7 dias à frente. Passadas ficam fora. */
+export function upcomingApproaches(items: Approach[], nowMs: number): Approach[] {
+  return items
+    .filter((item) => {
+      const t = item.approachAt.getTime();
+      return t >= nowMs && t <= nowMs + WINDOW_DAYS * DAY_MS;
+    })
+    .sort((a, b) => a.approachAt.getTime() - b.approachAt.getTime());
+}
+
+export function groupByDay(items: Approach[]): [string, number][] {
+  const grouped = new Map<string, number>();
+  items.forEach((item) => {
+    const key = dayKey(item.approachAt);
+    grouped.set(key, (grouped.get(key) || 0) + 1);
+  });
+  return Array.from(grouped.entries()).sort();
+}
+
+/**
+ * Escala radial logarítmica honesta para a faixa real das passagens
+ * (tipicamente ~15×–200× a Lua): anéis em 20/50/100/200× e raio
+ * proporcional a log10(distância), sem teto que cole tudo no anel externo.
+ */
+export const RADAR_RINGS = [20, 50, 100, 200];
+export const RADAR_MAX_RADIUS = 184;
+const RADAR_MIN_LUNAR = 5;
+const RADAR_INNER_RADIUS = 40;
+
+export function radarRadius(lunar: number): number {
+  const clamped = Math.min(200, Math.max(RADAR_MIN_LUNAR, lunar));
+  const fraction =
+    Math.log10(clamped / RADAR_MIN_LUNAR) / Math.log10(200 / RADAR_MIN_LUNAR);
+  return RADAR_INNER_RADIUS + fraction * (RADAR_MAX_RADIUS - RADAR_INNER_RADIUS);
+}
+
+/** Posição 0–100 do marcador de distância do card, na mesma escala log. */
+export function distanceMeterPercent(lunar: number): number {
+  const clamped = Math.min(200, Math.max(1, lunar));
+  return (Math.log10(clamped) / Math.log10(200)) * 100;
+}
+
+export interface RadarPoint {
+  item: Approach;
+  x: number;
+  y: number;
+  radius: number;
+}
+
+/**
+ * Ângulo = momento da passagem dentro da janela de 7 dias; raio = distância.
+ * Pares sobrepostos são separados tangencialmente (só o ângulo muda, a
+ * distância representada pelo raio nunca é alterada).
+ */
+export function layoutRadar(items: Approach[], windowStartMs: number): RadarPoint[] {
+  const points = items.map((item) => {
+    const fraction = Math.min(
+      1,
+      Math.max(0, (item.approachAt.getTime() - windowStartMs) / (WINDOW_DAYS * DAY_MS))
+    );
+    return {
+      item,
+      angle: fraction * Math.PI * 2 - Math.PI / 2,
+      radius: radarRadius(item.distanceKm / LUNAR_DISTANCE_KM),
+    };
+  });
+  const MIN_GAP = 16;
+  for (let iteration = 0; iteration < 80; iteration++) {
+    let moved = false;
+    for (let i = 0; i < points.length; i++) {
+      for (let j = i + 1; j < points.length; j++) {
+        const a = points[i];
+        const b = points[j];
+        const ax = Math.cos(a.angle) * a.radius;
+        const ay = Math.sin(a.angle) * a.radius;
+        const bx = Math.cos(b.angle) * b.radius;
+        const by = Math.sin(b.angle) * b.radius;
+        const dx = bx - ax;
+        const dy = by - ay;
+        const dist = Math.hypot(dx, dy);
+        if (dist >= MIN_GAP) continue;
+        moved = true;
+        const push = ((MIN_GAP - dist) / 2 + 0.5) / Math.max(a.radius, b.radius);
+        const direction = dist === 0 ? (j % 2 === 0 ? 1 : -1) : Math.sign(dx * -Math.sin(a.angle) + dy * Math.cos(a.angle)) || 1;
+        a.angle -= push * direction;
+        b.angle += push * direction;
+      }
+    }
+    if (!moved) break;
+  }
+  return points.map(({ item, angle, radius }) => ({
+    item,
+    radius,
+    x: 200 + Math.cos(angle) * radius,
+    y: 200 + Math.sin(angle) * radius,
+  }));
+}
