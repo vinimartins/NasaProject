@@ -21,9 +21,12 @@ import {
   Controls,
   DayChart,
   Detail,
+  FavoriteButton,
+  Footer,
   HeroGrid,
+  NextPanel,
+  ResultsHead,
   Message,
-  Panel,
   RadarWrap,
   Stats,
 } from "./styles";
@@ -128,10 +131,19 @@ export function AsteroidsTable() {
     URL.revokeObjectURL(url);
   }
 
-  if (loading) return <Message><p>Buscando aproximações na NASA…</p></Message>;
+  if (loading)
+    return (
+      <Message role="status">
+        <div className="orbit" aria-hidden="true" />
+        <h2>Buscando aproximações na NASA…</h2>
+        <p>Consultando o NeoWs para montar o radar dos próximos 7 dias.</p>
+      </Message>
+    );
   if (error)
     return (
-      <Message>
+      <Message role="alert">
+        <div className="orbit" aria-hidden="true" />
+        <h2>Não foi possível carregar agora</h2>
         <p>{error}</p>
         <Button onClick={reload}>Tentar novamente</Button>
       </Message>
@@ -141,39 +153,79 @@ export function AsteroidsTable() {
     <Container>
       <HeroGrid>
         <RadarWrap aria-label="Radar semanal de aproximações">
-          <h2>Radar da semana</h2>
-          <p>Terra no centro · anel interno = distância da Lua · toque em um ponto</p>
+          <p className="panel-kicker">Radar da semana</p>
+          <h2>Quem passa perto da Terra</h2>
+          <p className="panel-sub">
+            Cada ponto é uma aproximação. Quanto mais perto do centro, menor a
+            distância. Toque em um ponto para ver os detalhes.
+          </p>
           <svg viewBox="0 0 400 400" role="img">
-            {[55, 105, 155, 190].map((radius) => (
-              <circle key={radius} cx="200" cy="200" r={radius} fill="none" stroke="rgba(148,184,255,.25)" />
+            {[
+              { lunar: 1, radius: 52 },
+              { lunar: 5, radius: 102 },
+              { lunar: 10, radius: 142 },
+              { lunar: 20, radius: 184 },
+            ].map(({ lunar, radius }) => (
+              <g key={lunar}>
+                <circle cx="200" cy="200" r={radius} fill="none" stroke="rgba(148,184,255,.28)" strokeDasharray={lunar === 1 ? "none" : "3 6"} />
+                <text x="204" y={200 - radius + 14} fill="#8494bd" fontSize="11">
+                  {lunar}× Lua
+                </text>
+              </g>
             ))}
-            <circle cx="200" cy="200" r="18" fill="#38bdf8" />
-            <text x="200" y="205" textAnchor="middle" fill="#04101f" fontWeight="700">Terra</text>
-            {filtered.map((item, index) => {
+            <circle cx="200" cy="200" r="30" fill="rgba(56,189,248,.16)" />
+            <circle cx="200" cy="200" r="19" fill="#38bdf8" />
+            <text x="200" y="205" textAnchor="middle" fill="#04101f" fontSize="12" fontWeight="800">Terra</text>
+            {filtered.map((item) => {
               const lunar = item.distanceKm / LUNAR_DISTANCE_KM;
-              const radius = Math.min(190, 28 + Math.sqrt(lunar) * 34);
-              const angle = (index / Math.max(1, filtered.length)) * Math.PI * 2;
+              const radius = Math.min(188, 34 + Math.log10(1 + lunar) * 118);
+              const weekStart = items[0]?.approachAt.getTime() ?? item.approachAt.getTime();
+              const fraction = Math.min(
+                1,
+                Math.max(0, (item.approachAt.getTime() - weekStart) / (7 * 24 * 3600000))
+              );
+              const angle = fraction * Math.PI * 2 - Math.PI / 2;
+              const cx = 200 + Math.cos(angle) * radius;
+              const cy = 200 + Math.sin(angle) * radius;
+              const isSelected = selected?.id === item.id;
               return (
-                <circle
-                  className="point"
-                  key={item.id}
-                  cx={200 + Math.cos(angle) * radius}
-                  cy={200 + Math.sin(angle) * radius}
-                  r={item.hazardous ? 7 : 5}
-                  fill={item.hazardous ? "#ff6b81" : "#6ee7ff"}
-                  onClick={() => setSelected(item)}
-                >
-                  <title>{item.name}</title>
-                </circle>
+                <g key={item.id}>
+                  {isSelected && (
+                    <circle cx={cx} cy={cy} r="15" fill="none" stroke="#6ee7ff" strokeWidth="2" />
+                  )}
+                  <circle
+                    className="point"
+                    cx={cx}
+                    cy={cy}
+                    r={item.hazardous ? 7.5 : 5.5}
+                    fill={item.hazardous ? "#ff7a90" : "#6ee7ff"}
+                    stroke="rgba(4,6,18,.85)"
+                    strokeWidth="1.5"
+                    onClick={() => setSelected(item)}
+                  >
+                    <title>{`${item.name} · ${lunar.toFixed(1).replace(".", ",")} distâncias lunares`}</title>
+                  </circle>
+                </g>
               );
             })}
           </svg>
+          <div className="legend">
+            <span><i style={{ background: "#6ee7ff" }} />Sem alerta</span>
+            <span><i style={{ background: "#ff7a90" }} />Potencialmente perigoso</span>
+            <span>Ângulo = dia da passagem</span>
+          </div>
         </RadarWrap>
 
-        <Panel>
-          <h2>Próxima passagem</h2>
-          <p>{next ? `${next.name} · ${formatDateTime(next.approachAt)}` : "Sem passagem futura no período."}</p>
-          <strong style={{ fontSize: "2rem" }}>{countdown(next, now)}</strong>
+        <NextPanel>
+          <p className="panel-kicker">Próxima passagem</p>
+          <h2 className="next-name">{next ? next.name : "Sem passagem futura no período"}</h2>
+          <p className="next-when">
+            {next
+              ? `${formatDateTime(next.approachAt)} (São Paulo) · ${(next.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")} distâncias lunares`
+              : "Atualize para consultar um novo período na NASA."}
+          </p>
+          <strong className="countdown">{countdown(next, now)}</strong>
+          <span className="countdown-label">contagem regressiva ao vivo</span>
           <Stats>
             <div><strong>{items.length}</strong><span>aproximações</span></div>
             <div><strong>{items.filter((item) => item.hazardous).length}</strong><span>potencialmente perigosos</span></div>
@@ -190,7 +242,7 @@ export function AsteroidsTable() {
               </div>
             ))}
           </DayChart>
-        </Panel>
+        </NextPanel>
       </HeroGrid>
 
       <Controls>
@@ -224,51 +276,89 @@ export function AsteroidsTable() {
       </Controls>
 
       {selected && (
-        <Detail>
+        <Detail aria-live="polite">
           <CardTop>
-            <h2>{selected.name}</h2>
+            <div>
+              <p className="panel-kicker">Detalhes da aproximação</p>
+              <h2>{selected.name}</h2>
+            </div>
             <Button onClick={() => setSelected(null)}>Fechar</Button>
           </CardTop>
-          <p>
-            {formatDateTime(selected.approachAt)} (São Paulo) · {(selected.distanceKm / LUNAR_DISTANCE_KM).toFixed(2).replace(".", ",")} distâncias lunares ·{" "}
-            {sizeComparison(selected.diameterMaxKm)} · {velocityComparison(selected.velocityKmh)}.
-          </p>
-          <p>
-            {orbital
-              ? `Órbita ${orbital.orbitClass || "não informada"} · período ${orbital.periodDays ? `${Number(orbital.periodDays).toFixed(0)} dias` : "—"} · periélio ${orbital.perihelionAu || "—"} UA · afélio ${orbital.aphelionAu || "—"} UA · observações ${orbital.observations ?? "—"}.`
-              : "Carregando detalhes orbitais da NASA/JPL…"}
-          </p>
-          <a href={selected.jplUrl} target="_blank" rel="noreferrer">Ver órbita no NASA/JPL ↗</a>
+          <dl className="detail-grid">
+            <div><dt>Passagem</dt><dd>{formatDateTime(selected.approachAt)}<br />São Paulo</dd></div>
+            <div><dt>Distância</dt><dd>{(selected.distanceKm / LUNAR_DISTANCE_KM).toFixed(2).replace(".", ",")}× a Lua</dd></div>
+            <div><dt>Tamanho estimado</dt><dd>{sizeComparison(selected.diameterMaxKm)}</dd></div>
+            <div><dt>Velocidade</dt><dd>{velocityComparison(selected.velocityKmh)}</dd></div>
+            <div><dt>Classe orbital</dt><dd>{orbital ? orbital.orbitClass || "Não informada" : "Carregando…"}</dd></div>
+            <div><dt>Período orbital</dt><dd>{orbital?.periodDays ? `${Number(orbital.periodDays).toFixed(0)} dias` : "—"}</dd></div>
+            <div><dt>Periélio · Afélio</dt><dd>{orbital ? `${orbital.perihelionAu || "—"} · ${orbital.aphelionAu || "—"} UA` : "Carregando…"}</dd></div>
+            <div><dt>Observações</dt><dd>{orbital?.observations ?? "—"}</dd></div>
+          </dl>
+          <a href={selected.jplUrl} target="_blank" rel="noreferrer">Ver órbita completa no NASA/JPL ↗</a>
         </Detail>
       )}
 
-      <p>{filtered.length} de {items.length} aproximações</p>
+      <ResultsHead>
+        <h2>Aproximações da semana</h2>
+        <p>{filtered.length} de {items.length} exibidas · horários de São Paulo</p>
+      </ResultsHead>
       {!filtered.length ? (
-        <Message><p>Nenhum asteroide com esses filtros.</p><Button onClick={clearFilters}>Limpar filtros</Button></Message>
+        <Message>
+          <div className="orbit" aria-hidden="true" />
+          <h2>Nenhum asteroide com esses filtros</h2>
+          <p>Limpe a busca ou escolha outro dia para voltar ao radar completo.</p>
+          <Button onClick={clearFilters}>Limpar filtros</Button>
+        </Message>
       ) : (
         <Cards>
           {filtered.map((item) => (
-            <Card key={item.id} danger={item.hazardous}>
+            <Card key={item.id} danger={item.hazardous} selected={selected?.id === item.id}>
               <CardTop>
-                <Badge danger={item.hazardous}>{item.hazardous ? "Potencialmente perigoso" : "Sem alerta"}</Badge>
-                <Button
-                  aria-label={`Favoritar ${item.name}`}
+                <Badge danger={item.hazardous}>{item.hazardous ? "● Potencialmente perigoso" : "● Sem alerta"}</Badge>
+                <FavoriteButton
+                  aria-label={`${favorites.includes(item.id) ? "Desfavoritar" : "Favoritar"} ${item.name}`}
+                  aria-pressed={favorites.includes(item.id)}
                   active={favorites.includes(item.id)}
                   onClick={() => toggleFavorite(item.id)}
                 >
                   {favorites.includes(item.id) ? "★" : "☆"}
-                </Button>
+                </FavoriteButton>
               </CardTop>
               <h3>{item.name}</h3>
-              <p>{formatDateTime(item.approachAt)} · São Paulo</p>
-              <p>{(item.distanceKm / LUNAR_DISTANCE_KM).toFixed(2).replace(".", ",")} distâncias lunares</p>
-              <p>Ø {(item.diameterMinKm * 1000).toFixed(0)}–{(item.diameterMaxKm * 1000).toFixed(0)} m · {sizeComparison(item.diameterMaxKm)}</p>
-              <p>{Math.round(item.velocityKmh).toLocaleString("pt-BR")} km/h · {velocityComparison(item.velocityKmh)}</p>
-              <Button onClick={() => setSelected(item)} style={{ marginTop: "0.8rem" }}>Detalhes orbitais</Button>
+              <p className="when">{formatDateTime(item.approachAt)} · São Paulo</p>
+              <div className="distance">
+                <strong>{(item.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")}×</strong>
+                <span>a distância da Lua</span>
+              </div>
+              <div className="meter" aria-hidden="true">
+                <i style={{ width: `${Math.max(4, 100 - Math.min(96, (item.distanceKm / LUNAR_DISTANCE_KM) * 4))}%` }} />
+              </div>
+              <dl className="metrics">
+                <div>
+                  <dt>Diâmetro</dt>
+                  <dd>
+                    {(item.diameterMinKm * 1000).toFixed(0)}–{(item.diameterMaxKm * 1000).toFixed(0)} m
+                    <small>{sizeComparison(item.diameterMaxKm)}</small>
+                  </dd>
+                </div>
+                <div>
+                  <dt>Velocidade</dt>
+                  <dd>
+                    {Math.round(item.velocityKmh).toLocaleString("pt-BR")} km/h
+                    <small>{velocityComparison(item.velocityKmh)}</small>
+                  </dd>
+                </div>
+              </dl>
+              <Button className="card-action" onClick={() => setSelected(item)}>Detalhes orbitais</Button>
             </Card>
           ))}
         </Cards>
       )}
+      <Footer>
+        Fonte: NASA NeoWs e NASA/JPL Small-Body Database. “Potencialmente
+        perigoso” é a classificação orbital da NASA — não significa risco de
+        impacto nesta passagem. Projeto de Vinícius Manara Martins.
+      </Footer>
     </Container>
   );
 }
