@@ -22,8 +22,10 @@ export const Nebula = styled.div`
 `;
 export const StarCanvas = styled.canvas`position:absolute; inset:0;`;
 export const PointerGlow = styled.div`
-  position:absolute; left:0; top:0; width:34rem; height:34rem; border-radius:50%;
-  background: radial-gradient(circle, rgba(125,211,252,.20) 0%, rgba(167,139,250,.12) 34%, transparent 68%);
-  filter: blur(6px); opacity:0; transition: opacity .45s ease; will-change: transform;
+  position:absolute; left:0; top:0; width:46rem; height:46rem; border-radius:50%;
+  background:
+    radial-gradient(circle, rgba(224,242,254,.55) 0%, rgba(125,211,252,.42) 18%, rgba(167,139,250,.28) 42%, transparent 70%);
+  mix-blend-mode: screen;
+  filter: blur(4px); opacity:0; transition: opacity .45s ease; will-change: transform;
   @media (pointer: coarse), (prefers-reduced-motion: reduce) { display:none; }
 `;
