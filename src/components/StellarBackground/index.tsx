@@ -36,18 +36,21 @@ export function StellarBackground() {
     };
 
     const draw = (time: number) => {
-      pointer.x += (pointer.tx - pointer.x) * 0.045;
-      pointer.y += (pointer.ty - pointer.y) * 0.045;
+      pointer.x += (pointer.tx - pointer.x) * 0.14;
+      pointer.y += (pointer.ty - pointer.y) * 0.14;
       ctx.clearRect(0, 0, width, height);
       const ox = (pointer.x - 0.5), oy = (pointer.y - 0.5);
+      const px = pointer.x * width, py = pointer.y * height;
       for (const s of stars) {
         const twinkle = reduced ? 0.75 : 0.55 + 0.45 * Math.sin(time / 900 + s.phase);
-        const x = s.x * width - ox * 26 * s.depth;
-        const y = s.y * height - oy * 26 * s.depth;
+        const x = s.x * width - ox * 64 * s.depth;
+        const y = s.y * height - oy * 64 * s.depth;
+        const dist = Math.hypot(x - px, y - py);
+        const near = finePointer && !reduced ? Math.max(0, 1 - dist / 300) : 0;
         ctx.beginPath();
-        ctx.arc(x, y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = `hsla(${s.hue}, 90%, 88%, ${0.35 + twinkle * 0.6})`;
-        ctx.shadowBlur = s.r > 1.4 ? 8 : 0;
+        ctx.arc(x, y, s.r * (1 + near * 1.6), 0, Math.PI * 2);
+        ctx.fillStyle = `hsla(${s.hue}, 95%, ${88 + near * 10}%, ${Math.min(1, 0.35 + twinkle * 0.6 + near * 0.5)})`;
+        ctx.shadowBlur = s.r > 1.4 || near > 0.25 ? 8 + near * 18 : 0;
         ctx.shadowColor = `hsla(${s.hue}, 95%, 75%, .8)`;
         ctx.fill();
       }
