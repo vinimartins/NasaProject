@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { cometSpeed, createComet, stepComet } from "./comet";
 import { isOverCardOrControl } from "./pointerSurface";
 import { Nebula, PointerGlow, StarCanvas, Wrapper } from "./styles";
 
@@ -19,6 +20,10 @@ export function StellarBackground() {
     let stars: Star[] = [];
     // intensity: 1 no fundo livre, 0 sobre cards/painéis/controles.
     const pointer = { x: 0.5, y: 0.35, tx: 0.5, ty: 0.35, intensity: 0, targetIntensity: 0 };
+    // Cometa: cabeça persegue o mouse com atraso e cauda de partículas.
+    // Só nasce/atua no fundo livre; sobre cards congela e a cauda apaga.
+    let comet = createComet(window.innerWidth * 0.5, window.innerHeight * 0.35);
+    let lastTime = 0;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
@@ -75,8 +80,47 @@ export function StellarBackground() {
         }
       }
       ctx.shadowBlur = 0;
+      if (finePointer && !reduced) {
+        const dt = lastTime ? time - lastTime : 16.7;
+        lastTime = time;
+        // Alvo é o mouse cru (tx/ty); sobre cards active=false congela.
+        stepComet(comet, { x: pointer.tx * width, y: pointer.ty * height }, active, dt);
+        if (pointer.intensity > 0.01 || comet.particles.length > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          for (const p of comet.particles) {
+            const fade = 1 - p.life / p.maxLife;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r * fade + 0.3, 0, Math.PI * 2);
+            ctx.fillStyle = `hsla(${p.hue}, 95%, 82%, ${0.5 * fade * Math.max(pointer.intensity, fade)})`;
+            ctx.shadowBlur = 10 * fade;
+            ctx.shadowColor = `hsla(${p.hue}, 95%, 72%, .9)`;
+            ctx.fill();
+          }
+          if (pointer.intensity > 0.01) {
+            const speed = cometSpeed(comet);
+            const headR = 3.2 + Math.min(3, speed * 0.12);
+            const halo = ctx.createRadialGradient(comet.x, comet.y, 0, comet.x, comet.y, headR * 7);
+            halo.addColorStop(0, `rgba(224,242,254,${0.95 * pointer.intensity})`);
+            halo.addColorStop(0.25, `rgba(125,211,252,${0.55 * pointer.intensity})`);
+            halo.addColorStop(1, "rgba(56,189,248,0)");
+            ctx.fillStyle = halo;
+            ctx.beginPath();
+            ctx.arc(comet.x, comet.y, headR * 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(comet.x, comet.y, headR, 0, Math.PI * 2);
+            ctx.fillStyle = `rgba(255,255,255,${pointer.intensity})`;
+            ctx.shadowBlur = 22;
+            ctx.shadowColor = "rgba(125,211,252,.95)";
+            ctx.fill();
+          }
+          ctx.restore();
+          ctx.shadowBlur = 0;
+        }
+      }
       if (glowRef.current) {
-        glowRef.current.style.transform = `translate(${pointer.x * width}px, ${pointer.y * height}px) translate(-50%,-50%)`;
+        glowRef.current.style.transform = `translate(${comet.x}px, ${comet.y}px) translate(-50%,-50%)`;
         glowRef.current.style.opacity = finePointer && !reduced ? String(pointer.intensity) : "0";
       }
       if (!reduced) raf = requestAnimationFrame(draw);
