@@ -13,7 +13,8 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   border-radius: var(--radius);
   padding: clamp(0.9rem, 2.5vw, 1.6rem);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(8px);
+  @media (max-width: 860px) { backdrop-filter: none; }
   h2 { font-size: 1.18rem; line-height: 1.25; }
   .panel-kicker {
     color: var(--accent);
@@ -29,7 +30,7 @@ export const HeroGrid = styled.div`
   display: grid;
   grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 1.1rem;
-  align-items: stretch;
+  align-items: start;
   @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
 `;
 export const RadarWrap = styled(Panel)`
@@ -88,7 +89,11 @@ export const NextPanel = styled(Panel)`
     font-variant-numeric: tabular-nums;
   }
   .countdown-label { color: var(--text-muted); font-size: 0.85rem; }
-  .day-chart { margin-top: auto; padding-top: 1.3rem; }
+  .day-chart { margin-top: 1.3rem; }
+  .next-facts { display: grid; gap: 0.55rem; margin-top: 1.1rem; }
+  .next-facts div { display: flex; justify-content: space-between; gap: 1rem; border-top: 1px solid rgba(148,184,255,.14); padding-top: 0.55rem; }
+  .next-facts dt { color: var(--text-muted); font-size: 0.82rem; }
+  .next-facts dd { color: var(--text-title); font-weight: 700; font-size: 0.88rem; text-align: right; }
   .day-chart h3 { font-size: 0.95rem; font-weight: 700; }
 `;
 export const Stats = styled.div`
@@ -205,6 +210,8 @@ export const Cards = styled.div`
   @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
 `;
 export const Card = styled.article.attrs({ "data-pointer-surface": "card" })<{ danger: boolean; selected?: boolean }>`
+  content-visibility: auto;
+  contain-intrinsic-size: auto 340px;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;

@@ -24,7 +24,7 @@ export function AsteroidProvider({ children }: { children: ReactNode }) {
   const reload = useCallback(() => {
     setLoading(true);
     setError("");
-    fetchApproaches()
+    fetchApproaches(setItems)
       .then(setItems)
       .catch((e) => setError(e?.message || "Não foi possível carregar os dados da NASA agora. Tente novamente."))
       .finally(() => setLoading(false));

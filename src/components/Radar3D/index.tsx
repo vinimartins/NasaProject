@@ -21,6 +21,7 @@ export function Radar3D({
   onFallback: () => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const buildRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
   const reduced =
     typeof window !== "undefined" &&
@@ -45,7 +46,7 @@ export function Radar3D({
         const host = hostRef.current;
         if (!host || disposed) return;
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 560 ? 1 : 1.25));
         host.appendChild(renderer.domElement);
         renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.setAttribute("aria-label", "Radar 3D: arraste para girar, clique num asteroide");
@@ -70,14 +71,14 @@ export function Radar3D({
         // continentes, calotas) + nuvens + atmosfera. Sem imagem externa.
         const makeEarthTexture = () => {
           const c = document.createElement("canvas");
-          c.width = 1024; c.height = 512;
+          c.width = 512; c.height = 256;
           const g = c.getContext("2d")!;
-          const ocean = g.createLinearGradient(0, 0, 0, 512);
+          const ocean = g.createLinearGradient(0, 0, 0, 256);
           ocean.addColorStop(0, "#1d4ed8");
           ocean.addColorStop(0.5, "#0369a1");
           ocean.addColorStop(1, "#1e3a8a");
           g.fillStyle = ocean;
-          g.fillRect(0, 0, 1024, 512);
+          g.fillRect(0, 0, 512, 256);
           let seed = 42;
           const rand = () => {
             seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -85,12 +86,12 @@ export function Radar3D({
           };
           // Continentes: aglomerados de elipses verdes/ocre com borda suave.
           for (let continent = 0; continent < 9; continent++) {
-            const cx = rand() * 1024;
-            const cy = 90 + rand() * 330;
+            const cx = rand() * 512;
+            const cy = 45 + rand() * 165;
             for (let i = 0; i < 46; i++) {
-              const x = cx + (rand() - 0.5) * 230;
-              const y = cy + (rand() - 0.5) * 130;
-              const r = 12 + rand() * 42;
+              const x = cx + (rand() - 0.5) * 115;
+              const y = cy + (rand() - 0.5) * 65;
+              const r = 6 + rand() * 21;
               const grad = g.createRadialGradient(x, y, 0, x, y, r);
               const tone = rand();
               grad.addColorStop(0, tone < 0.55 ? "rgba(34,139,74,.95)" : tone < 0.8 ? "rgba(120,150,60,.9)" : "rgba(180,150,90,.9)");
@@ -103,21 +104,21 @@ export function Radar3D({
           }
           // Calotas polares.
           const cap = (y: number, flip: boolean) => {
-            const grad = g.createLinearGradient(0, y, 0, y + (flip ? -56 : 56));
+            const grad = g.createLinearGradient(0, y, 0, y + (flip ? -28 : 28));
             grad.addColorStop(0, "rgba(255,255,255,.98)");
             grad.addColorStop(1, "rgba(255,255,255,0)");
             g.fillStyle = grad;
-            g.fillRect(0, flip ? y - 56 : y, 1024, 56);
+            g.fillRect(0, flip ? y - 28 : y, 512, 28);
           };
           cap(0, false);
-          cap(512, true);
+          cap(256, true);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
           return tex;
         };
         const makeCloudTexture = () => {
           const c = document.createElement("canvas");
-          c.width = 1024; c.height = 512;
+          c.width = 512; c.height = 256;
           const g = c.getContext("2d")!;
           let seed = 7;
           const rand = () => {
@@ -125,9 +126,9 @@ export function Radar3D({
             return seed / 4294967296;
           };
           for (let i = 0; i < 260; i++) {
-            const x = rand() * 1024;
-            const y = 40 + rand() * 430;
-            const r = 16 + rand() * 54;
+            const x = rand() * 512;
+            const y = 20 + rand() * 215;
+            const r = 8 + rand() * 27;
             const grad = g.createRadialGradient(x, y, 0, x, y, r);
             grad.addColorStop(0, `rgba(255,255,255,${0.16 + rand() * 0.3})`);
             grad.addColorStop(1, "rgba(255,255,255,0)");
@@ -142,24 +143,24 @@ export function Radar3D({
         };
 
         const earth = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 48, 48),
+          new THREE.SphereGeometry(0.58, 32, 32),
           new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.75, metalness: 0.05 })
         );
         scene.add(earth);
         const clouds = new THREE.Mesh(
-          new THREE.SphereGeometry(0.432, 40, 40),
+          new THREE.SphereGeometry(0.596, 24, 24),
           new THREE.MeshStandardMaterial({ map: makeCloudTexture(), transparent: true, depthWrite: false, roughness: 1 })
         );
         scene.add(clouds);
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.485, 40, 40),
+          new THREE.SphereGeometry(0.67, 24, 24),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, side: THREE.BackSide })
         );
         scene.add(atmosphere);
 
         // Estrelas de fundo da cena.
         {
-          const count = 700;
+          const count = 350;
           const pos = new Float32Array(count * 3);
           for (let i = 0; i < count; i++) {
             const r = 18 + hashSeed("star" + i) * 22;
@@ -178,8 +179,8 @@ export function Radar3D({
         RADAR_RINGS.forEach((lunar) => {
           const r = scale(lunar);
           const pts: InstanceType<typeof THREE.Vector3>[] = [];
-          for (let i = 0; i <= 96; i++) {
-            const a = (i / 96) * Math.PI * 2;
+          for (let i = 0; i <= 64; i++) {
+            const a = (i / 64) * Math.PI * 2;
             pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
           }
           const ring = new THREE.Line(
@@ -236,12 +237,12 @@ export function Radar3D({
           stateRef.current.points.forEach(({ item, x, y }) => {
             const angle = Math.atan2(y - 200, x - 200);
             const radius = Math.hypot(x - 200, y - 200) / 46;
-            const orbit = orbitFor(item.id, Math.max(radius, 0.55), angle);
+            const orbit = orbitFor(item.id, Math.max(radius, 0.8), angle);
             // Linha da órbita inclinada completa.
             const orbitPts: InstanceType<typeof THREE.Vector3>[] = [];
             const period = 3 + orbit.radius * 1.6;
-            for (let i = 0; i <= 72; i++) {
-              const p = orbitPosition(orbit, (i / 72) * period);
+            for (let i = 0; i <= 48; i++) {
+              const p = orbitPosition(orbit, (i / 48) * period);
               orbitPts.push(new THREE.Vector3(p.x, p.y, p.z));
             }
             group.add(new THREE.Line(
@@ -265,13 +266,13 @@ export function Radar3D({
         };
         buildPoints();
         builtKey = stateRef.current.points.length + (stateRef.current.selectedId || "");
-        const rebuild = window.setInterval(() => {
+        buildRef.current = () => {
           const key = stateRef.current.points.length + (stateRef.current.selectedId || "");
           if (key !== builtKey) {
             builtKey = key;
             buildPoints();
           }
-        }, 400);
+        };
 
         const raycaster = new THREE.Raycaster();
         let downAt = 0;
@@ -305,6 +306,10 @@ export function Radar3D({
 
         let frame = 0;
         let last = performance.now();
+        let lastUiSync = 0;
+        let onScreen = true;
+        const io = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; });
+        io.observe(host);
         let simDay = stateRef.current.day;
         const animate = () => {
           frame = requestAnimationFrame(animate);
@@ -318,7 +323,8 @@ export function Radar3D({
           // 4D: play avança a semana em ~42s e volta ao início.
           if (stateRef.current.playing && !reduced) {
             simDay = (simDay + dt / 6000) % 7;
-            if (Math.abs(simDay - stateRef.current.day) > 0.02) setDay(simDay);
+            // UI (slider/data) sincroniza 4x/s, nao a cada frame.
+            if (now - lastUiSync > 250) { lastUiSync = now; setDay(simDay); }
           } else {
             simDay = stateRef.current.day;
           }
@@ -332,6 +338,7 @@ export function Radar3D({
               body.mesh.rotation.x += 0.0012 * body.spin;
             }
           }
+          if (!onScreen || document.hidden) return; // fora da tela: nao renderiza
           controls.update();
           renderer.render(scene, camera);
         };
@@ -339,8 +346,9 @@ export function Radar3D({
 
         cleanup = () => {
           cancelAnimationFrame(frame);
-          window.clearInterval(rebuild);
+          buildRef.current = null;
           observer.disconnect();
+          io.disconnect();
           controls.dispose();
           rockGeometries.forEach((g) => g.dispose());
           renderer.dispose();
@@ -356,6 +364,8 @@ export function Radar3D({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => { buildRef.current?.(); }, [points, selectedId]);
 
   if (failed) {
     return (
