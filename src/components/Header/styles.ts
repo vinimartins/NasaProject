@@ -51,7 +51,8 @@ export const Content = styled.div`
     gap: 0.55rem;
     margin-top: 1.35rem;
   }
-  .meta span {
+  .meta span,
+  .meta a.demo-link {
     border: 1px solid var(--border);
     background: rgba(255, 255, 255, 0.045);
     border-radius: 999px;
@@ -59,5 +60,12 @@ export const Content = styled.div`
     font-size: 0.82rem;
     font-weight: 600;
     padding: 0.45rem 0.8rem;
+  }
+  .meta a.demo-link {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .meta a.demo-link:hover {
+    text-decoration: underline;
   }
 `;

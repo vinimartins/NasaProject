@@ -14,6 +14,9 @@ export function Header() {
           <span>React + TypeScript</span>
           <span>Radar semanal interativo</span>
           <span>Detalhes orbitais NASA/JPL</span>
+          <a className="demo-link" href={`${process.env.PUBLIC_URL || ""}/demo.html`}>
+            Ver demonstração do projeto
+          </a>
         </div>
       </Content>
     </Container>

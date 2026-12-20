@@ -1,9 +1,9 @@
-import axios from "axios";
 import { backoffMsFor, fetchApproaches, fetchOrbitalDetail } from "./api";
 import { dayKey } from "../domain/asteroids";
 
-jest.mock("axios");
-const mockedGet = axios.get as jest.Mock;
+const mockedGet = jest.fn();
+global.fetch = mockedGet as any;
+const okJson = (data:any)=>({ok:true,status:200,headers:{get:()=>null},json:async()=>data});
 
 const feed = {
   near_earth_objects: {
@@ -47,7 +47,7 @@ test("cache fresco: zero requisição à NASA", async () => {
 
 test("cache velho: entrega na hora e atualiza em segundo plano (1 requisição)", async () => {
   seedFeedCache(13 * 3600000);
-  mockedGet.mockResolvedValue({ data: feed });
+  mockedGet.mockResolvedValue(okJson(feed));
   const onUpdate = jest.fn();
   const items = await fetchApproaches(onUpdate);
   expect(items).toHaveLength(1);
@@ -57,7 +57,7 @@ test("cache velho: entrega na hora e atualiza em segundo plano (1 requisição)"
 });
 
 test("sem cache: chamadas simultâneas deduplicam numa requisição só", async () => {
-  mockedGet.mockResolvedValue({ data: feed });
+  mockedGet.mockResolvedValue(okJson(feed));
   const [a, b] = await Promise.all([fetchApproaches(), fetchApproaches()]);
   expect(a).toHaveLength(1);
   expect(b).toHaveLength(1);
@@ -65,7 +65,7 @@ test("sem cache: chamadas simultâneas deduplicam numa requisição só", async 
 });
 
 test("429 grava backoff e a próxima visita nem tenta", async () => {
-  mockedGet.mockRejectedValue({ response: { status: 429, headers: {} } });
+  mockedGet.mockResolvedValue({ok:false,status:429,headers:{get:()=>null},json:async()=>({})});
   await expect(fetchApproaches()).rejects.toThrow(/429/);
   mockedGet.mockClear();
   await expect(fetchApproaches()).rejects.toThrow(/429/);
@@ -80,7 +80,7 @@ test("backoff dobra a cada 429 e respeita Retry-After", () => {
 });
 
 test("orbital: cache persistente e destaque editorial não chama a NASA", async () => {
-  mockedGet.mockResolvedValue({ data: { orbital_data: { orbital_period: "365", observations_used: 10 } } });
+  mockedGet.mockResolvedValue(okJson({ orbital_data: { orbital_period: "365", observations_used: 10 } }));
   const first = await fetchOrbitalDetail("123-999");
   const second = await fetchOrbitalDetail("123-888");
   expect(first.periodDays).toBe("365");

@@ -16,7 +16,7 @@ export const GlobalStyle = createGlobalStyle`
     --danger: #ff7a90;
     --green: #5eeaa0;
     --radius: 1.25rem;
-    --shadow: 0 24px 70px rgba(0, 0, 0, 0.42);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }

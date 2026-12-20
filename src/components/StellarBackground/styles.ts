@@ -15,7 +15,7 @@ export const Nebula = styled.div`
     radial-gradient(38% 28% at 28% 24%, rgba(167,139,250,.22), transparent 70%),
     radial-gradient(34% 26% at 74% 30%, rgba(56,189,248,.18), transparent 70%),
     radial-gradient(28% 22% at 58% 78%, rgba(244,114,182,.12), transparent 70%);
-  filter: blur(28px);
+  filter: blur(18px);
   animation: nebula-drift 36s ease-in-out infinite alternate;
   @keyframes nebula-drift { from { transform: translate3d(-1.5%,-1%,0) scale(1); } to { transform: translate3d(1.5%,1.5%,0) scale(1.05); } }
   @media (prefers-reduced-motion: reduce) { animation: none; }

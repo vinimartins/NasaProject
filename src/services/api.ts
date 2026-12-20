@@ -1,4 +1,3 @@
-import axios from "axios";
 import { Approach, dayKey } from "../domain/asteroids";
 
 // Chave própria via env quando houver; DEMO_KEY tem limite baixo (429).
@@ -11,6 +10,19 @@ const FRESH_MS = 12 * 3600000; // aproximações da semana mudam pouco: 12h sem 
 const ORBITAL_FRESH_MS = 30 * 24 * 3600000; // órbita é praticamente fixa: 30 dias
 const LOCK_MS = 20000;
 const TIMEOUT_MS = 12000;
+
+
+// fetch nativo (sem axios): menos peso no bundle, mesmo timeout/backoff.
+class HttpError extends Error { constructor(public status:number, public retryAfter?:number){super(String(status));} }
+async function getJson<T>(url:string, params:Record<string,string>):Promise<T>{
+  const qs=new URLSearchParams(params).toString();
+  const ctrl=new AbortController(); const timer=setTimeout(()=>ctrl.abort(),TIMEOUT_MS);
+  try{
+    const res=await fetch(`${url}?${qs}`,{signal:ctrl.signal});
+    if(!res.ok) throw new HttpError(res.status, Number(res.headers.get("retry-after"))||undefined);
+    return await res.json() as T;
+  } finally { clearTimeout(timer); }
+}
 
 interface FeedNeo {
   id: string;
@@ -96,7 +108,7 @@ export function backoffMsFor(strikes: number, retryAfterSeconds?: number): numbe
   return base + Math.random() * 60000; // jitter de até 1min dessincroniza abas/visitantes
 }
 function registerRateLimit(error: any) {
-  const retryAfter = Number(error?.response?.headers?.["retry-after"]);
+  const retryAfter = Number(error?.retryAfter);
   const strikes = readBackoff().strikes + 1;
   storageSet(BACKOFF_KEY, JSON.stringify({
     until: Date.now() + backoffMsFor(strikes, Number.isFinite(retryAfter) ? retryAfter : undefined),
@@ -113,21 +125,19 @@ function refreshFeed(cache: FeedCache | null): Promise<Approach[]> {
   const lockAt = Number(storageGet(LOCK_KEY) || 0);
   if (cache && Date.now() - lockAt < LOCK_MS) return Promise.resolve(parseFeed(cache.data));
   storageSet(LOCK_KEY, String(Date.now()));
-  inFlight = axios
-    .get<FeedData>("https://api.nasa.gov/neo/rest/v1/feed", {
-      params: { start_date: datePlus(0), end_date: datePlus(7), api_key: apiKey },
-      timeout: TIMEOUT_MS,
+  inFlight = getJson<FeedData>("https://api.nasa.gov/neo/rest/v1/feed", {
+      start_date: datePlus(0), end_date: datePlus(7), api_key: apiKey,
     })
-    .then(({ data }) => {
+    .then((data) => {
       storageSet(FEED_CACHE_KEY, JSON.stringify({ at: Date.now(), startDate: datePlus(0), data }));
       clearBackoff();
       return parseFeed(data);
     })
     .catch((error) => {
-      if (error?.response?.status === 429) registerRateLimit(error);
+      if (error?.status === 429) registerRateLimit(error);
       if (cache) return parseFeed(cache.data); // fallback: última resposta boa
       throw new Error(
-        error?.response?.status === 429
+        error?.status === 429
           ? "A NASA limitou as consultas agora (429). Aguarde alguns minutos e tente de novo."
           : "Não foi possível carregar os dados da NASA agora. Tente novamente."
       );
@@ -180,12 +190,8 @@ export function fetchOrbitalDetail(approachId: string): Promise<OrbitalDetail> {
   if (Date.now() < readBackoff().until) {
     return cached ? Promise.resolve(cached.detail) : Promise.resolve({});
   }
-  const request = axios
-    .get(`https://api.nasa.gov/neo/rest/v1/neo/${neoId}`, {
-      params: { api_key: apiKey },
-      timeout: TIMEOUT_MS,
-    })
-    .then(({ data }) => {
+  const request = getJson<any>(`https://api.nasa.gov/neo/rest/v1/neo/${neoId}`, { api_key: apiKey })
+    .then((data) => {
       const orbit = data.orbital_data || {};
       const detail: OrbitalDetail = {
         orbitClass: orbit.orbit_class?.orbit_class_type,
@@ -200,7 +206,7 @@ export function fetchOrbitalDetail(approachId: string): Promise<OrbitalDetail> {
       return detail;
     })
     .catch((error) => {
-      if (error?.response?.status === 429) registerRateLimit(error);
+      if (error?.status === 429) registerRateLimit(error);
       return cached ? cached.detail : {};
     })
     .finally(() => orbitalInFlight.delete(neoId));
