@@ -1,7 +1,7 @@
 import styled from "styled-components";
 
 export const Container = styled.header`
-  padding: clamp(1.5rem, 5vw, 3.75rem) 0.75rem 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem) 0.75rem 0.9rem;
   max-width: 100%;
   overflow: hidden;
 `;
@@ -27,11 +27,11 @@ export const Content = styled.div`
     box-shadow: 0 0 0 0.35rem rgba(94, 234, 160, 0.14);
   }
   h1 {
-    font-size: clamp(2rem, 10vw, 4.6rem);
+    font-size: clamp(1.7rem, 6vw, 3rem);
     overflow-wrap: break-word;
     font-weight: 700;
     line-height: 0.98;
-    margin: 0.9rem 0 1rem;
+    margin: 0.55rem 0 0.6rem;
     max-width: 820px;
     background: linear-gradient(92deg, #ffffff 20%, #bfefff 58%, var(--accent-2));
     -webkit-background-clip: text;
@@ -49,7 +49,7 @@ export const Content = styled.div`
     display: flex;
     flex-wrap: wrap;
     gap: 0.55rem;
-    margin-top: 1.35rem;
+    margin-top: 0.85rem;
   }
   .meta span,
   .meta a.demo-link {
@@ -68,4 +68,5 @@ export const Content = styled.div`
   .meta a.demo-link:hover {
     text-decoration: underline;
   }
+  @media (max-width: 640px) { .meta span { display: none; } .lede { font-size: 0.98rem; } }
 `;

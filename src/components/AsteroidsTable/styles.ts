@@ -49,8 +49,29 @@ export const RadarWrap = styled(Panel)`
     pointer-events: none;
   }
   svg, canvas { width: min(100%, 480px); max-width: 100%; height: auto; position: relative; display: block; }
-  circle.point { cursor: pointer; transition: opacity 0.15s ease; }
-  circle.point:hover { opacity: 0.75; }
+  circle.point-hit { cursor: pointer; outline: none; }
+  circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+  .radar-stage { position: relative; width: min(100%, 520px); }
+  .closest-callout {
+    min-height: 44px; margin: 0.5rem 0 0.25rem; padding: 0.55rem 1rem;
+    border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
+    background: rgba(110,231,255,0.16); color: var(--text-title); font-size: 0.9rem;
+  }
+  .radar-empty { color: var(--text-body); margin: 0.5rem 0; }
+  .radar-tooltip {
+    position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 3;
+    max-width: 92%; padding: 0.5rem 0.8rem; border-radius: 0.75rem; pointer-events: none;
+    background: rgba(4,8,24,0.94); border: 1px solid var(--border-strong);
+    color: var(--text-title); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
+  .planet-detail {
+    position: relative; display: grid; gap: 0.3rem; text-align: left;
+    width: min(100%, 480px); margin: 0.6rem 0; padding: 0.9rem 1rem;
+    background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 1rem;
+    color: var(--text-body); font-size: 0.9rem; line-height: 1.5;
+  }
+  .planet-detail strong { color: var(--text-title); font-size: 1.05rem; }
   .legend {
     position: relative;
     display: flex;
@@ -165,9 +186,8 @@ export const Button = styled.button<{ active?: boolean }>`
 `;
 export const Chips = styled.div`
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 0.5rem;
-  overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
   max-width: 100%;
@@ -181,8 +201,9 @@ export const DayChart = styled.div`
   gap: 0.45rem;
   min-height: 128px;
   padding-top: 0.6rem;
-  div { text-align: center; color: var(--text-body); font-size: 0.78rem; line-height: 1.45; min-width: 0; }
-  div strong { color: var(--text-title); font-size: 0.85rem; }
+  button { text-align: center; color: var(--text-body); font-size: 0.78rem; line-height: 1.45; min-width: 44px; min-height: 44px; background: none; border: 1px solid transparent; border-radius: 0.75rem; cursor: pointer; padding: 0.25rem 0; }
+  button.active { border-color: var(--accent); background: rgba(110,231,255,0.14); }
+  button strong { color: var(--text-title); font-size: 0.85rem; }
   i {
     display: block;
     margin: 0 auto 0.5rem;
@@ -329,4 +350,19 @@ export const Footer = styled.footer`
   text-align: center;
   padding: 0.5rem 1rem 0;
   a { color: var(--accent); }
+`;
+
+export const SelectionSheet = styled.div.attrs({ "data-pointer-surface": "card" })`
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 50;
+  width: min(560px, calc(100vw - 1.5rem));
+  display: flex; align-items: center; gap: 0.6rem;
+  padding: 0.7rem 0.8rem; border-radius: 1.1rem;
+  background: rgba(8, 14, 38, 0.97); border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 48px rgba(0,0,0,0.55);
+  div { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+  strong { overflow-wrap: anywhere; }
+  span { color: var(--text-body); font-size: 0.85rem; }
+  button { min-height: 44px; flex: 0 0 auto; }
+  @media (max-width: 560px) { bottom: 0; width: 100vw; border-radius: 1.1rem 1.1rem 0 0; }
 `;

@@ -16,6 +16,10 @@ import {
   velocityComparison,
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
+import {
+  PLANETS, Planet, diameterVsEarth, distanceMillionKm,
+  planetAngle, planetDrawRadius, planetOrbitRadius,
+} from "../../domain/planets";
 import { Radar3D } from "../Radar3D";
 import { withFeaturedApproach } from "../FeaturedPassage";
 import {
@@ -37,6 +41,7 @@ import {
   Message,
   RadarWrap,
   Stats,
+  SelectionSheet,
 } from "./styles";
 
 const FAVORITES_KEY = "near-earth-asteroids:favorites";
@@ -69,6 +74,9 @@ export function AsteroidsTable() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sort, setSort] = useState("date");
   const [selected, setSelected] = useState<Approach | null>(null);
+  const [hovered, setHovered] = useState<Approach | null>(null);
+  const [view, setView] = useState<"asteroids" | "planets">("asteroids");
+  const [planet, setPlanet] = useState<Planet | null>(null);
   const [orbital, setOrbital] = useState<OrbitalDetail | null>(null);
   const [now, setNow] = useState(Date.now());
   const [radar3d, setRadar3d] = useState(
@@ -127,6 +135,10 @@ export function AsteroidsTable() {
 
   const next = upcoming[0];
   const closest = [...upcoming].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const closestFiltered = [...filtered].sort((a, b) => a.distanceKm - b.distanceKm)[0];
+  const hasActiveFilters = Boolean(search || day || hazardOnly || favoritesOnly || sort !== "date");
+  const lunarLabel = (item: Approach) =>
+    `${(item.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")}× Lua`;
   const radarPoints = useMemo(() => layoutRadar(filtered, now), [filtered, now]);
   const maxDayCount = Math.max(1, ...days.map(([, count]) => count));
 
@@ -173,21 +185,68 @@ export function AsteroidsTable() {
     <Container>
       <HeroGrid>
         <RadarWrap aria-label="Radar semanal de aproximações">
-          <p className="panel-kicker">Radar da semana</p>
-          <h2>Quem passa perto da Terra</h2>
+          <p className="panel-kicker">{view === "planets" ? "Sistema solar em escala" : "Radar da semana"}</p>
+          <h2>{view === "planets" ? "Planetas, órbitas e distâncias reais" : "Quem passa perto da Terra"}</h2>
           <p className="panel-sub">
-            Cada ponto é uma aproximação futura dos próximos 7 dias. Quanto
-            mais perto do centro, menor a distância (escala logarítmica, anéis
-            em distâncias lunares). {radar3d ? "Arraste para girar, role para zoom e clique num ponto." : "Toque em um ponto para ver os detalhes."}
+            {view === "planets"
+              ? "Órbitas em escala logarítmica da distância real ao Sol (em escala linear os planetas internos sumiriam); cada órbita é rotulada em UA, o tamanho segue o diâmetro real e a posição é aproximada para hoje. Toque num planeta."
+              : `Cada ponto é uma aproximação futura dos próximos 7 dias. Quanto mais perto do centro, menor a distância (escala logarítmica, anéis em distâncias lunares). ${radar3d ? "Arraste para girar, role para zoom e clique num ponto." : "Toque em um ponto para ver os detalhes."}`}
           </p>
+          <div role="group" aria-label="O que visualizar" style={{ display: "flex", gap: ".5rem", margin: ".4rem 0", flexWrap: "wrap", justifyContent: "center" }}>
+            <Button active={view === "asteroids"} onClick={() => setView("asteroids")}>Asteroides</Button>
+            <Button active={view === "planets"} onClick={() => setView("planets")}>Planetas em escala</Button>
+          </div>
+          {view === "asteroids" && (
           <div role="group" aria-label="Modo do radar" style={{ display: "flex", gap: ".5rem", margin: ".4rem 0" }}>
             <Button active={radar3d} onClick={() => setRadar3d(true)}>Radar 3D</Button>
             <Button active={!radar3d} onClick={() => setRadar3d(false)}>Radar 2D</Button>
           </div>
-          {radar3d ? (
+          )}
+          {view === "asteroids" && closestFiltered && (
+            <button type="button" className="closest-callout" onClick={() => setSelected(closestFiltered)}>
+              Mais próxima: <strong>{closestFiltered.name}</strong> · {lunarLabel(closestFiltered)}
+            </button>
+          )}
+          {view === "asteroids" && !filtered.length && <p className="radar-empty" role="status">0 objetos no radar com os filtros atuais.</p>}
+          <div className="radar-stage">
+          {hovered && !radar3d && (
+            <div className="radar-tooltip" role="status">
+              <strong>{hovered.name}</strong> · {lunarLabel(hovered)} · {formatDateTime(hovered.approachAt)}
+            </div>
+          )}
+          {view === "planets" ? (
+            <svg viewBox="-24 -24 448 448" role="img" aria-label="Planetas do sistema solar em escala">
+              <circle cx="200" cy="200" r="16" fill="#fbbf24" />
+              <text x="200" y="232" textAnchor="middle" fill="#fde68a" fontSize="11" fontWeight="800" stroke="#040612" strokeWidth="3" paintOrder="stroke">Sol</text>
+              {PLANETS.map((pl) => {
+                const orbitR = planetOrbitRadius(pl.au);
+                const angle = planetAngle(pl, now);
+                const x = 200 + Math.cos(angle) * orbitR;
+                const y = 200 + Math.sin(angle) * orbitR;
+                const r = planetDrawRadius(pl.diameterKm);
+                const isSel = planet?.name === pl.name;
+                return (
+                  <g key={pl.name}>
+                    <circle cx="200" cy="200" r={orbitR} fill="none" stroke={isSel ? "#6ee7ff" : "rgba(148,184,255,.3)"} strokeWidth={isSel ? 2 : 1} strokeDasharray="3 6" />
+                    <text x="204" y={200 - orbitR + 12} fill="#c9d4f2" fontSize="10" fontWeight="700" stroke="#040612" strokeWidth="3" paintOrder="stroke">
+                      {pl.name} · {pl.au.toFixed(pl.au < 10 ? 2 : 1).replace(".", ",")} UA
+                    </text>
+                    {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#e6d3a3" strokeWidth="2" opacity="0.8" />}
+                    <circle cx={x} cy={y} r={r} fill={pl.color} stroke="rgba(4,6,18,.85)" strokeWidth="1.5" />
+                    <circle className="point-hit" cx={x} cy={y} r="26" fill="transparent" role="button" tabIndex={0}
+                      aria-label={`${pl.name}, ${pl.au} UA do Sol, diâmetro ${pl.diameterKm.toLocaleString("pt-BR")} km`}
+                      onClick={() => setPlanet(pl)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPlanet(pl); } }}>
+                      <title>{`${pl.name} · ${pl.au} UA`}</title>
+                    </circle>
+                  </g>
+                );
+              })}
+            </svg>
+          ) : radar3d ? (
             <Radar3D points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} />
           ) : (
-          <svg viewBox="0 0 400 400" role="img">
+          <svg viewBox="-24 -24 448 448" role="img" aria-label="Radar 2D de aproximações">
             {RADAR_RINGS.map((lunar) => {
               const radius = radarRadius(lunar);
               return (
@@ -199,43 +258,79 @@ export function AsteroidsTable() {
                 </g>
               );
             })}
-            <circle cx="200" cy="200" r="30" fill="rgba(56,189,248,.16)" />
-            <circle cx="200" cy="200" r="19" fill="#38bdf8" />
-            <text x="200" y="205" textAnchor="middle" fill="#04101f" fontSize="12" fontWeight="800">Terra</text>
-            {radarPoints.map(({ item, x: cx, y: cy }) => {
-              const lunar = item.distanceKm / LUNAR_DISTANCE_KM;
+            {[5, 10].map((lunar) => (
+              <g key={`inner-${lunar}`}>
+                <circle cx="200" cy="200" r={radarRadius(lunar)} fill="none" stroke="rgba(148,184,255,.22)" strokeDasharray="2 5" />
+                <text x="204" y={200 - radarRadius(lunar) + 12} fill="#aebfe8" fontSize="10" fontWeight="700" stroke="#040612" strokeWidth="3" paintOrder="stroke">{lunar}×</text>
+              </g>
+            ))}
+            {Array.from({ length: 8 }, (_, i) => {
+              const date = new Date(now + i * 86400000);
+              const angle = (i / 7) * Math.PI * 2 - Math.PI / 2;
+              const x = 200 + Math.cos(angle) * 198;
+              const y = 200 + Math.sin(angle) * 198;
+              const label = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(date);
+              return <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fill="#c9d4f2" fontSize="11" fontWeight="700" stroke="#040612" strokeWidth="3" paintOrder="stroke">{label}</text>;
+            })}
+            <circle cx="200" cy="200" r="20" fill="rgba(56,189,248,.16)" />
+            <circle cx="200" cy="200" r="12" fill="#38bdf8" />
+            <text x="200" y="230" textAnchor="middle" fill="#bae6fd" fontSize="11" fontWeight="800" stroke="#040612" strokeWidth="3" paintOrder="stroke">Terra</text>
+            {[...radarPoints].sort((a, b) => b.item.distanceKm - a.item.distanceKm).map(({ item, x: cx, y: cy }) => {
               const isSelected = selected?.id === item.id;
+              const isClosest = closestFiltered?.id === item.id;
               return (
                 <g key={item.id}>
-                  {isSelected && (
-                    <circle cx={cx} cy={cy} r="15" fill="none" stroke="#6ee7ff" strokeWidth="2" />
+                  {isClosest && <line x1="200" y1="200" x2={cx} y2={cy} stroke="#6ee7ff" strokeWidth="1.5" strokeDasharray="4 4" opacity="0.8" />}
+                  {isSelected && <circle cx={cx} cy={cy} r="15" fill="none" stroke="#6ee7ff" strokeWidth="2" />}
+                  {item.hazardous ? (
+                    <polygon points={`${cx},${cy - 8} ${cx + 8},${cy} ${cx},${cy + 8} ${cx - 8},${cy}`} fill="#ff7a90" stroke="rgba(4,6,18,.85)" strokeWidth="1.5" />
+                  ) : (
+                    <circle cx={cx} cy={cy} r="5.5" fill="#6ee7ff" stroke="rgba(4,6,18,.85)" strokeWidth="1.5" />
                   )}
                   <circle
-                    className="point"
-                    cx={cx}
-                    cy={cy}
-                    r={item.hazardous ? 7.5 : 5.5}
-                    fill={item.hazardous ? "#ff7a90" : "#6ee7ff"}
-                    stroke="rgba(4,6,18,.85)"
-                    strokeWidth="1.5"
+                    className="point-hit"
+                    cx={cx} cy={cy} r="26" fill="transparent"
+                    role="button" tabIndex={0}
+                    aria-label={`${item.name}, ${lunarLabel(item)}, ${formatDateTime(item.approachAt)}`}
                     onClick={() => setSelected(item)}
+                    onMouseEnter={() => setHovered(item)}
+                    onMouseLeave={() => setHovered(null)}
+                    onFocus={() => setHovered(item)}
+                    onBlur={() => setHovered(null)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setSelected(item); } }}
                   >
-                    <title>{`${item.name} · ${lunar.toFixed(1).replace(".", ",")} distâncias lunares`}</title>
+                    <title>{`${item.name} · ${lunarLabel(item)}`}</title>
                   </circle>
                 </g>
               );
             })}
           </svg>
           )}
+          </div>
+          {view === "planets" && planet && (
+            <div className="planet-detail" aria-live="polite">
+              <strong>{planet.name}</strong>
+              <span>Distância ao Sol: {planet.au.toFixed(3).replace(".", ",")} UA · {distanceMillionKm(planet).toFixed(1).replace(".", ",")} milhões de km</span>
+              <span>Diâmetro: {planet.diameterKm.toLocaleString("pt-BR")} km · {diameterVsEarth(planet).toFixed(2).replace(".", ",")}× a Terra</span>
+              <span>Órbita completa: {planet.periodDays.toLocaleString("pt-BR")} dias ({(planet.periodDays / 365.25).toFixed(2).replace(".", ",")} anos)</span>
+            </div>
+          )}
+          {view === "planets" ? (
+          <div className="legend">
+            <span>1 UA = distância Terra–Sol (149,6 milhões de km)</span>
+            <span>Posições aproximadas de hoje</span>
+          </div>
+          ) : (
           <div className="legend">
             <span><i style={{ background: "#6ee7ff" }} />Sem alerta</span>
-            <span><i style={{ background: "#ff7a90" }} />Potencialmente perigoso</span>
+            <span><i className="diamond" style={{ background: "#ff7a90" }} />Potencialmente perigoso (losango)</span>
             <span>Ângulo = dia da passagem</span>
           </div>
+          )}
         </RadarWrap>
 
         <NextPanel>
-          <p className="panel-kicker">Próxima passagem</p>
+          <p className="panel-kicker">Primeira passagem da semana</p>
           <h2 className="next-name">{next ? next.name : "Sem passagem futura no período"}</h2>
           <p className="next-when">
             {next
@@ -266,10 +361,12 @@ export function AsteroidsTable() {
               style={{ gridTemplateColumns: `repeat(${Math.max(days.length, 1)}, minmax(0, 1fr))` }}
             >
               {days.map(([key, count]) => (
-                <div key={key}>
+                <button type="button" key={key} className={day === key ? "active" : ""} aria-pressed={day === key}
+                  aria-label={`Filtrar dia ${key.slice(8)}/${key.slice(5, 7)}, ${count} aproximações`}
+                  onClick={() => setDay(day === key ? "" : key)}>
                   <i style={{ height: `${14 + (count / maxDayCount) * 86}px` }} />
                   <strong>{count}</strong><br />{key.slice(8)}/{key.slice(5, 7)}
-                </div>
+                </button>
               ))}
             </DayChart>
           </div>
@@ -293,7 +390,7 @@ export function AsteroidsTable() {
         <Button active={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>
           ★ Favoritos ({favorites.length})
         </Button>
-        <Button onClick={clearFilters}>Limpar filtros</Button>
+        {hasActiveFilters && <Button onClick={clearFilters}>Limpar filtros</Button>}
         <div className="chips-row">
           <Chips aria-label="Filtrar por dia">
             <Button active={!day} onClick={() => setDay("")}>Todos os dias</Button>
@@ -311,7 +408,7 @@ export function AsteroidsTable() {
       </Controls>
 
       {selected && (
-        <Detail aria-live="polite">
+        <Detail id="detalhes" aria-live="polite">
           <CardTop>
             <div>
               <p className="panel-kicker">Detalhes da aproximação</p>
@@ -321,13 +418,15 @@ export function AsteroidsTable() {
           </CardTop>
           <dl className="detail-grid">
             <div><dt>Passagem</dt><dd>{formatDateTime(selected.approachAt)}<br />São Paulo</dd></div>
-            <div><dt>Distância</dt><dd>{(selected.distanceKm / LUNAR_DISTANCE_KM).toFixed(2).replace(".", ",")}× a Lua</dd></div>
-            <div><dt>Tamanho estimado</dt><dd>{sizeComparison(selected.diameterMaxKm)}</dd></div>
-            <div><dt>Velocidade</dt><dd>{velocityComparison(selected.velocityKmh)}</dd></div>
-            <div><dt>Classe orbital</dt><dd>{orbital ? orbital.orbitClass || "Não informada" : "Carregando…"}</dd></div>
-            <div><dt>Período orbital</dt><dd>{orbital?.periodDays ? `${Number(orbital.periodDays).toFixed(0)} dias` : "—"}</dd></div>
-            <div><dt>Periélio · Afélio</dt><dd>{orbital ? `${orbital.perihelionAu || "—"} · ${orbital.aphelionAu || "—"} UA` : "Carregando…"}</dd></div>
-            <div><dt>Observações</dt><dd>{orbital?.observations ?? "—"}</dd></div>
+            <div><dt>Distância</dt><dd>{lunarLabel(selected)}</dd></div>
+            <div><dt>Tamanho estimado</dt><dd>{(selected.diameterMinKm * 1000).toFixed(0)}–{(selected.diameterMaxKm * 1000).toFixed(0)} m<br /><small>{sizeComparison(selected.diameterMaxKm)}</small></dd></div>
+            <div><dt>Velocidade</dt><dd>{Math.round(selected.velocityKmh).toLocaleString("pt-BR")} km/h<br /><small>{velocityComparison(selected.velocityKmh)}</small></dd></div>
+            {!orbital && <div><dt>Órbita</dt><dd>Carregando…</dd></div>}
+            {orbital?.orbitClass && <div><dt>Classe orbital</dt><dd>{orbital.orbitClass}</dd></div>}
+            {orbital?.periodDays && <div><dt>Período orbital</dt><dd>{Number(orbital.periodDays).toFixed(0)} dias</dd></div>}
+            {(orbital?.perihelionAu || orbital?.aphelionAu) && <div><dt>Periélio · Afélio</dt><dd>{orbital.perihelionAu || "—"} · {orbital.aphelionAu || "—"} UA</dd></div>}
+            {orbital?.observations != null && <div><dt>Observações</dt><dd>{orbital.observations}</dd></div>}
+            {orbital && !orbital.orbitClass && !orbital.periodDays && <div><dt>Órbita</dt><dd>Ainda não catalogada</dd></div>}
           </dl>
           <a href={selected.jplUrl} target="_blank" rel="noreferrer">Ver órbita completa no NASA/JPL ↗</a>
         </Detail>
@@ -393,6 +492,16 @@ export function AsteroidsTable() {
             </Card>
           ))}
         </Cards>
+      )}
+      {selected && (
+        <SelectionSheet role="dialog" aria-label={`Selecionado: ${selected.name}`}>
+          <div>
+            <strong>{selected.name}</strong>
+            <span>{formatDateTime(selected.approachAt)} · {lunarLabel(selected)}{selected.hazardous ? " · potencialmente perigoso" : ""}</span>
+          </div>
+          <Button onClick={() => document.getElementById("detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Detalhes</Button>
+          <Button aria-label="Fechar seleção" onClick={() => setSelected(null)}>✕</Button>
+        </SelectionSheet>
       )}
       <Footer>
         Fonte: NASA NeoWs e NASA/JPL Small-Body Database. “Potencialmente
