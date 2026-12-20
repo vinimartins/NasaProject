@@ -37,7 +37,7 @@ export function Radar3D({
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
         host.appendChild(renderer.domElement);
-        renderer.domElement.style.touchAction = "none";
+        renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.setAttribute("aria-label", "Radar 3D: arraste para girar, clique num asteroide");
 
         const scene = new THREE.Scene();
@@ -147,9 +147,13 @@ export function Radar3D({
         });
 
         const resize = () => {
-          const width = host!.clientWidth || 400;
+          const width = Math.max(240, Math.min(host!.clientWidth || 400, 520));
           const height = Math.min(width, 480);
-          renderer.setSize(width, height);
+          renderer.setSize(width, height, false);
+          renderer.domElement.style.width = "100%";
+          renderer.domElement.style.maxWidth = "100%";
+          renderer.domElement.style.height = "auto";
+          renderer.domElement.style.display = "block";
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
         };
@@ -193,5 +197,17 @@ export function Radar3D({
       </div>
     );
   }
-  return <div ref={hostRef} style={{ width: "min(100%, 520px)", minHeight: 320, cursor: "grab" }} />;
+  return (
+    <div
+      ref={hostRef}
+      style={{
+        width: "100%",
+        maxWidth: 520,
+        minWidth: 0,
+        overflow: "hidden",
+        cursor: "grab",
+        touchAction: "pan-y",
+      }}
+    />
+  );
 }

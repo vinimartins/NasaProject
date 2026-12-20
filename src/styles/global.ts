@@ -20,6 +20,7 @@ export const GlobalStyle = createGlobalStyle`
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }
+  html, body { max-width: 100%; overflow-x: hidden; }
   body {
     min-height: 100vh;
     background:
