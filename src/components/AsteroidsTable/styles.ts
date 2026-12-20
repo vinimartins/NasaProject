@@ -13,7 +13,7 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   border-radius: var(--radius);
   padding: clamp(0.9rem, 2.5vw, 1.6rem);
   box-shadow: var(--shadow);
-  backdrop-filter: blur(8px);
+  backdrop-filter: none;
   @media (max-width: 860px) { backdrop-filter: none; }
   h2 { font-size: 1.18rem; line-height: 1.25; }
   .panel-kicker {
