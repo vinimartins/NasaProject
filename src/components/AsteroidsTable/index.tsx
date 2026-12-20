@@ -41,6 +41,16 @@ import {
 
 const FAVORITES_KEY = "near-earth-asteroids:favorites";
 
+/** Contagem isolada: o tick de 1s re-renderiza só este texto, não a página. */
+function LiveCountdown({ target }: { target?: Approach }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <strong className="countdown">{countdown(target, now)}</strong>;
+}
+
 function countdown(target?: Approach, now = Date.now()): string {
   if (!target) return "—";
   const diff = target.approachAt.getTime() - now;
@@ -73,7 +83,7 @@ export function AsteroidsTable() {
   });
 
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -231,7 +241,7 @@ export function AsteroidsTable() {
               ? `${formatDateTime(next.approachAt)} (São Paulo) · ${(next.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")} distâncias lunares`
               : "Atualize para consultar um novo período na NASA."}
           </p>
-          <strong className="countdown">{countdown(next, now)}</strong>
+          <LiveCountdown target={next} />
           <span className="countdown-label">contagem regressiva ao vivo</span>
           <Stats>
             <div><strong>{upcoming.length}</strong><span>aproximações</span></div>
@@ -241,6 +251,13 @@ export function AsteroidsTable() {
               <span>distância lunar da mais próxima</span>
             </div>
           </Stats>
+          {next && (
+            <dl className="next-facts">
+              <div><dt>Diâmetro estimado</dt><dd>{(next.diameterMinKm * 1000).toFixed(0)}–{(next.diameterMaxKm * 1000).toFixed(0)} m</dd></div>
+              <div><dt>Velocidade</dt><dd>{Math.round(next.velocityKmh).toLocaleString("pt-BR")} km/h</dd></div>
+              {closest && <div><dt>Mais próxima da semana</dt><dd>{closest.name} · {(closest.distanceKm / LUNAR_DISTANCE_KM).toFixed(1).replace(".", ",")}× Lua</dd></div>}
+            </dl>
+          )}
           <div className="day-chart">
             <h3>Aproximações por dia</h3>
             <DayChart

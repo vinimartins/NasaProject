@@ -24,14 +24,17 @@ export function StellarBackground() {
     // Só nasce/atua no fundo livre; sobre cards congela e a cauda apaga.
     let comet = createComet(window.innerWidth * 0.5, window.innerHeight * 0.35);
     let lastTime = 0;
+    let nebula: CanvasGradient | null = null;
+    let lastFrame = 0;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = 1; // fundo decorativo: DPR 1 basta e corta ~2x pixels
       width = window.innerWidth; height = window.innerHeight;
       canvas.width = width * dpr; canvas.height = height * dpr;
       canvas.style.width = `${width}px`; canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(420, Math.floor((width * height) / 5200));
+      const count = Math.min(260, Math.floor((width * height) / 8000));
+      nebula = null;
       stars = Array.from({ length: count }, (_, i) => ({
         x: ((i * 2654435761) % 10000) / 10000,
         y: ((i * 2246822519) % 10000) / 10000,
@@ -43,16 +46,21 @@ export function StellarBackground() {
     };
 
     const draw = (time: number) => {
+      if (!reduced) raf = requestAnimationFrame(draw);
+      if (document.hidden || time - lastFrame < 33) return; // ~30fps, aba oculta nao desenha
+      lastFrame = time;
       pointer.x += (pointer.tx - pointer.x) * 0.14;
       pointer.y += (pointer.ty - pointer.y) * 0.14;
       pointer.intensity += (pointer.targetIntensity - pointer.intensity) * 0.12;
       if (pointer.intensity < 0.01) pointer.intensity = pointer.targetIntensity === 0 ? 0 : pointer.intensity;
       const active = finePointer && !reduced && pointer.intensity > 0.01;
       ctx.clearRect(0, 0, width, height);
-      const nebula = ctx.createRadialGradient(width * 0.22, height * 0.12, 0, width * 0.22, height * 0.12, width * 0.75);
-      nebula.addColorStop(0, "rgba(37,99,235,.20)");
-      nebula.addColorStop(0.45, "rgba(14,116,233,.08)");
-      nebula.addColorStop(1, "rgba(2,6,23,0)");
+      if (!nebula) {
+        nebula = ctx.createRadialGradient(width * 0.22, height * 0.12, 0, width * 0.22, height * 0.12, width * 0.75);
+        nebula.addColorStop(0, "rgba(37,99,235,.20)");
+        nebula.addColorStop(0.45, "rgba(14,116,233,.08)");
+        nebula.addColorStop(1, "rgba(2,6,23,0)");
+      }
       ctx.fillStyle = nebula;
       ctx.fillRect(0, 0, width, height);
       const ox = (pointer.x - 0.5) * pointer.intensity, oy = (pointer.y - 0.5) * pointer.intensity;
@@ -66,7 +74,7 @@ export function StellarBackground() {
         ctx.beginPath();
         ctx.arc(x, y, s.r * (1 + near * 1.6), 0, Math.PI * 2);
         ctx.fillStyle = `hsla(${s.hue}, 95%, ${88 + near * 10}%, ${Math.min(1, 0.35 + twinkle * 0.6 + near * 0.5)})`;
-        ctx.shadowBlur = s.r > 1.4 || near > 0.25 ? 8 + near * 18 : 0;
+        ctx.shadowBlur = 0;
         ctx.shadowColor = `hsla(${s.hue}, 95%, 75%, .8)`;
         ctx.fill();
         if (s.r > 1.55) {
@@ -93,7 +101,7 @@ export function StellarBackground() {
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.r * fade + 0.3, 0, Math.PI * 2);
             ctx.fillStyle = `hsla(${p.hue}, 95%, 82%, ${0.5 * fade * Math.max(pointer.intensity, fade)})`;
-            ctx.shadowBlur = 10 * fade;
+            ctx.shadowBlur = 0;
             ctx.shadowColor = `hsla(${p.hue}, 95%, 72%, .9)`;
             ctx.fill();
           }
@@ -111,7 +119,7 @@ export function StellarBackground() {
             ctx.beginPath();
             ctx.arc(comet.x, comet.y, headR, 0, Math.PI * 2);
             ctx.fillStyle = `rgba(255,255,255,${pointer.intensity})`;
-            ctx.shadowBlur = 22;
+            ctx.shadowBlur = 12;
             ctx.shadowColor = "rgba(125,211,252,.95)";
             ctx.fill();
           }
@@ -123,7 +131,6 @@ export function StellarBackground() {
         glowRef.current.style.transform = `translate(${comet.x}px, ${comet.y}px) translate(-50%,-50%)`;
         glowRef.current.style.opacity = finePointer && !reduced ? String(pointer.intensity) : "0";
       }
-      if (!reduced) raf = requestAnimationFrame(draw);
     };
 
     const onPointer = (e: PointerEvent) => {

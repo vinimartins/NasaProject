@@ -3,10 +3,14 @@ import { Approach, dayKey } from "../domain/asteroids";
 
 // Chave própria via env quando houver; DEMO_KEY tem limite baixo (429).
 const apiKey = process.env.REACT_APP_NASA_API_KEY || "DEMO_KEY";
-const FEED_CACHE_KEY = "near-earth-asteroids:feed-cache:v1";
-const BACKOFF_KEY = "near-earth-asteroids:feed-backoff-until";
-const FRESH_MS = 6 * 3600000; // cache fresco: nem chama a NASA
-const BACKOFF_MS = 30 * 60000; // após 429, não repetir por 30 min
+const FEED_CACHE_KEY = "near-earth-asteroids:feed-cache:v2";
+const BACKOFF_KEY = "near-earth-asteroids:backoff:v2";
+const ORBITAL_CACHE_KEY = "near-earth-asteroids:orbital-cache:v1";
+const LOCK_KEY = "near-earth-asteroids:feed-lock";
+const FRESH_MS = 12 * 3600000; // aproximações da semana mudam pouco: 12h sem chamar a NASA
+const ORBITAL_FRESH_MS = 30 * 24 * 3600000; // órbita é praticamente fixa: 30 dias
+const LOCK_MS = 20000;
+const TIMEOUT_MS = 12000;
 
 interface FeedNeo {
   id: string;
@@ -35,11 +39,23 @@ function datePlus(days: number): string {
 }
 
 type FeedData = { near_earth_objects: Record<string, FeedNeo[]> };
+type FeedCache = { at: number; startDate: string; data: FeedData };
 
-function readCache(): { at: number; data: FeedData } | null {
+function storageGet(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function storageSet(key: string, value: string) {
+  try { localStorage.setItem(key, value); } catch {}
+}
+function storageRemove(key: string) {
+  try { localStorage.removeItem(key); } catch {}
+}
+
+function readCache(): FeedCache | null {
   try {
-    const raw = localStorage.getItem(FEED_CACHE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const raw = storageGet(FEED_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && parsed.data ? parsed : null;
   } catch {
     return null;
   }
@@ -64,61 +80,130 @@ function parseFeed(data: FeedData): Approach[] {
     .sort((a, b) => a.approachAt.getTime() - b.approachAt.getTime());
 }
 
+// --- Backoff compartilhado (feed + orbital): respeita Retry-After e
+// dobra a espera a cada 429 seguido (30min → 1h → 2h, teto), com jitter.
+interface Backoff { until: number; strikes: number }
+function readBackoff(): Backoff {
+  try {
+    const parsed = JSON.parse(storageGet(BACKOFF_KEY) || "null");
+    if (parsed && typeof parsed.until === "number") return parsed;
+  } catch {}
+  return { until: 0, strikes: 0 };
+}
+export function backoffMsFor(strikes: number, retryAfterSeconds?: number): number {
+  if (retryAfterSeconds && retryAfterSeconds > 0) return retryAfterSeconds * 1000;
+  const base = Math.min(30 * 60000 * 2 ** Math.max(0, strikes - 1), 2 * 3600000);
+  return base + Math.random() * 60000; // jitter de até 1min dessincroniza abas/visitantes
+}
+function registerRateLimit(error: any) {
+  const retryAfter = Number(error?.response?.headers?.["retry-after"]);
+  const strikes = readBackoff().strikes + 1;
+  storageSet(BACKOFF_KEY, JSON.stringify({
+    until: Date.now() + backoffMsFor(strikes, Number.isFinite(retryAfter) ? retryAfter : undefined),
+    strikes,
+  }));
+}
+function clearBackoff() { storageRemove(BACKOFF_KEY); }
+
 let inFlight: Promise<Approach[]> | null = null;
 
-export function fetchApproaches(): Promise<Approach[]> {
-  if (inFlight) return inFlight; // nunca repetir requisição em andamento
-  const cache = readCache();
-  const now = Date.now();
-  if (cache && now - cache.at < FRESH_MS) return Promise.resolve(parseFeed(cache.data));
-  const backoffUntil = Number(localStorage.getItem(BACKOFF_KEY) || 0);
-  if (now < backoffUntil) {
-    if (cache) return Promise.resolve(parseFeed(cache.data));
-    return Promise.reject(new Error("A NASA limitou as consultas agora (429). Aguarde alguns minutos e tente de novo."));
-  }
+function refreshFeed(cache: FeedCache | null): Promise<Approach[]> {
+  if (inFlight) return inFlight; // dedupe: nunca repetir requisição em andamento
+  // Dedupe entre abas: outra aba já buscando + cache utilizável = usa o cache.
+  const lockAt = Number(storageGet(LOCK_KEY) || 0);
+  if (cache && Date.now() - lockAt < LOCK_MS) return Promise.resolve(parseFeed(cache.data));
+  storageSet(LOCK_KEY, String(Date.now()));
   inFlight = axios
     .get<FeedData>("https://api.nasa.gov/neo/rest/v1/feed", {
       params: { start_date: datePlus(0), end_date: datePlus(7), api_key: apiKey },
+      timeout: TIMEOUT_MS,
     })
     .then(({ data }) => {
-      try {
-        localStorage.setItem(FEED_CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
-        localStorage.removeItem(BACKOFF_KEY);
-      } catch {}
+      storageSet(FEED_CACHE_KEY, JSON.stringify({ at: Date.now(), startDate: datePlus(0), data }));
+      clearBackoff();
       return parseFeed(data);
     })
     .catch((error) => {
-      const status = error?.response?.status;
-      if (status === 429) {
-        try { localStorage.setItem(BACKOFF_KEY, String(Date.now() + BACKOFF_MS)); } catch {}
-      }
+      if (error?.response?.status === 429) registerRateLimit(error);
       if (cache) return parseFeed(cache.data); // fallback: última resposta boa
       throw new Error(
-        status === 429
+        error?.response?.status === 429
           ? "A NASA limitou as consultas agora (429). Aguarde alguns minutos e tente de novo."
           : "Não foi possível carregar os dados da NASA agora. Tente novamente."
       );
     })
-    .finally(() => { inFlight = null; });
+    .finally(() => {
+      inFlight = null;
+      storageRemove(LOCK_KEY);
+    });
   return inFlight;
 }
 
-const orbitalCache = new Map<string, OrbitalDetail>();
-export async function fetchOrbitalDetail(approachId: string): Promise<OrbitalDetail> {
+/**
+ * Cache-first com stale-while-revalidate: havendo cache, a tela abre na
+ * hora com ele (zero espera de rede) e a atualização roda em segundo
+ * plano só se o cache passou de 12h ou virou o dia — chamando onUpdate
+ * com os dados novos. Sem cache, uma única requisição deduplicada.
+ */
+export function fetchApproaches(onUpdate?: (items: Approach[]) => void): Promise<Approach[]> {
+  const cache = readCache();
+  const now = Date.now();
+  const stale = !cache || now - cache.at >= FRESH_MS || cache.startDate !== datePlus(0);
+  if (cache) {
+    if (stale && now >= readBackoff().until) {
+      refreshFeed(cache).then((items) => onUpdate?.(items)).catch(() => {});
+    }
+    return Promise.resolve(parseFeed(cache.data));
+  }
+  if (now < readBackoff().until) {
+    return Promise.reject(new Error("A NASA limitou as consultas agora (429). Aguarde alguns minutos e tente de novo."));
+  }
+  return refreshFeed(null);
+}
+
+// --- Detalhe orbital: cache persistente de 30 dias + dedupe em voo +
+// mesmo backoff do feed. Clicar no mesmo asteroide nunca rechama a NASA.
+type OrbitalCache = Record<string, { at: number; detail: OrbitalDetail }>;
+function readOrbitalCache(): OrbitalCache {
+  try { return JSON.parse(storageGet(ORBITAL_CACHE_KEY) || "{}"); } catch { return {}; }
+}
+const orbitalInFlight = new Map<string, Promise<OrbitalDetail>>();
+
+export function fetchOrbitalDetail(approachId: string): Promise<OrbitalDetail> {
   const neoId = approachId.split("-")[0];
-  const cached = orbitalCache.get(neoId);
-  if (cached) return cached;
-  const { data } = await axios.get(`https://api.nasa.gov/neo/rest/v1/neo/${neoId}`, {
-    params: { api_key: apiKey },
-  });
-  const orbit = data.orbital_data || {};
-  const detail: OrbitalDetail = {
-    orbitClass: orbit.orbit_class?.orbit_class_type,
-    periodDays: orbit.orbital_period,
-    perihelionAu: orbit.perihelion_distance,
-    aphelionAu: orbit.aphelion_distance,
-    observations: orbit.observations_used,
-  };
-  orbitalCache.set(neoId, detail);
-  return detail;
+  // Destaque editorial (2026 YV) não é id NeoWs: não gastar requisição.
+  if (!/^\d+$/.test(neoId)) return Promise.resolve({});
+  const cached = readOrbitalCache()[neoId];
+  if (cached && Date.now() - cached.at < ORBITAL_FRESH_MS) return Promise.resolve(cached.detail);
+  const pending = orbitalInFlight.get(neoId);
+  if (pending) return pending;
+  if (Date.now() < readBackoff().until) {
+    return cached ? Promise.resolve(cached.detail) : Promise.resolve({});
+  }
+  const request = axios
+    .get(`https://api.nasa.gov/neo/rest/v1/neo/${neoId}`, {
+      params: { api_key: apiKey },
+      timeout: TIMEOUT_MS,
+    })
+    .then(({ data }) => {
+      const orbit = data.orbital_data || {};
+      const detail: OrbitalDetail = {
+        orbitClass: orbit.orbit_class?.orbit_class_type,
+        periodDays: orbit.orbital_period,
+        perihelionAu: orbit.perihelion_distance,
+        aphelionAu: orbit.aphelion_distance,
+        observations: orbit.observations_used,
+      };
+      const all = readOrbitalCache();
+      all[neoId] = { at: Date.now(), detail };
+      storageSet(ORBITAL_CACHE_KEY, JSON.stringify(all));
+      return detail;
+    })
+    .catch((error) => {
+      if (error?.response?.status === 429) registerRateLimit(error);
+      return cached ? cached.detail : {};
+    })
+    .finally(() => orbitalInFlight.delete(neoId));
+  orbitalInFlight.set(neoId, request);
+  return request;
 }
