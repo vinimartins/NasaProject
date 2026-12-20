@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { Approach, RADAR_RINGS, RadarPoint, radarRadius } from "../../domain/asteroids";
+import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius } from "../../domain/asteroids";
+import { hashSeed, orbitFor, orbitPosition } from "./orbit";
 
 /**
- * Radar 3D com Three.js puro, carregado sob demanda (code-splitting):
- * @react-three/fiber+drei pesariam mais e exigiriam versões antigas para
- * React 17; three sozinho, lazy, só baixa quando o radar 3D é aberto.
- * Arraste para orbitar, role/pince para zoom, clique num ponto p/ detalhes.
+ * Radar 3D/4D com Three.js puro lazy: Terra procedural no centro,
+ * asteroides rochosos irregulares em órbitas inclinadas e tempo
+ * simulado (play da semana) movendo cada um ao longo da sua órbita.
+ * Performance mobile: pixelRatio limitado, geometrias/materiais
+ * compartilhados e poucas dezenas de objetos.
  */
 export function Radar3D({
   points,
@@ -20,8 +22,16 @@ export function Radar3D({
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  const stateRef = useRef({ points, selectedId, onSelect });
-  stateRef.current = { points, selectedId, onSelect };
+  const reduced =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const [playing, setPlaying] = useState(!reduced);
+  const [day, setDay] = useState(0); // 0–7 dias da janela
+  const stateRef = useRef({ points, selectedId, onSelect, playing, day });
+  stateRef.current = { points, selectedId, onSelect, playing, day };
+  const times = points.map((p) => p.item.approachAt.getTime());
+  const windowStart = times.length ? Math.min(...times) : Date.now();
+  const simDate = new Date(windowStart + day * 86400000);
 
   useEffect(() => {
     let disposed = false;
@@ -35,7 +45,7 @@ export function Radar3D({
         const host = hostRef.current;
         if (!host || disposed) return;
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
         host.appendChild(renderer.domElement);
         renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.setAttribute("aria-label", "Radar 3D: arraste para girar, clique num asteroide");
@@ -45,30 +55,125 @@ export function Radar3D({
         camera.position.set(0, 5.2, 7.4);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
-        controls.minDistance = 3;
+        controls.minDistance = 2.2;
         controls.maxDistance = 14;
-        controls.autoRotate = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        controls.autoRotateSpeed = 0.5;
+        controls.autoRotate = !reduced;
+        controls.autoRotateSpeed = 0.35;
         renderer.domElement.addEventListener("pointerdown", () => (controls.autoRotate = false), { once: true });
 
-        scene.add(new THREE.AmbientLight(0x8899ff, 1.1));
-        const sun = new THREE.DirectionalLight(0xffffff, 2.2);
-        sun.position.set(5, 4, 3);
+        scene.add(new THREE.AmbientLight(0x8899ff, 0.9));
+        const sun = new THREE.DirectionalLight(0xfff2dd, 2.6);
+        sun.position.set(6, 3, 4);
         scene.add(sun);
 
-        // Terra no centro + atmosfera
+        // --- Terra procedural: textura desenhada em canvas (oceanos,
+        // continentes, calotas) + nuvens + atmosfera. Sem imagem externa.
+        const makeEarthTexture = () => {
+          const c = document.createElement("canvas");
+          c.width = 1024; c.height = 512;
+          const g = c.getContext("2d")!;
+          const ocean = g.createLinearGradient(0, 0, 0, 512);
+          ocean.addColorStop(0, "#1d4ed8");
+          ocean.addColorStop(0.5, "#0369a1");
+          ocean.addColorStop(1, "#1e3a8a");
+          g.fillStyle = ocean;
+          g.fillRect(0, 0, 1024, 512);
+          let seed = 42;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) % 4294967296;
+            return seed / 4294967296;
+          };
+          // Continentes: aglomerados de elipses verdes/ocre com borda suave.
+          for (let continent = 0; continent < 9; continent++) {
+            const cx = rand() * 1024;
+            const cy = 90 + rand() * 330;
+            for (let i = 0; i < 46; i++) {
+              const x = cx + (rand() - 0.5) * 230;
+              const y = cy + (rand() - 0.5) * 130;
+              const r = 12 + rand() * 42;
+              const grad = g.createRadialGradient(x, y, 0, x, y, r);
+              const tone = rand();
+              grad.addColorStop(0, tone < 0.55 ? "rgba(34,139,74,.95)" : tone < 0.8 ? "rgba(120,150,60,.9)" : "rgba(180,150,90,.9)");
+              grad.addColorStop(1, "rgba(34,139,74,0)");
+              g.fillStyle = grad;
+              g.beginPath();
+              g.ellipse(x, y, r * 1.5, r, rand() * 3, 0, Math.PI * 2);
+              g.fill();
+            }
+          }
+          // Calotas polares.
+          const cap = (y: number, flip: boolean) => {
+            const grad = g.createLinearGradient(0, y, 0, y + (flip ? -56 : 56));
+            grad.addColorStop(0, "rgba(255,255,255,.98)");
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            g.fillStyle = grad;
+            g.fillRect(0, flip ? y - 56 : y, 1024, 56);
+          };
+          cap(0, false);
+          cap(512, true);
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        };
+        const makeCloudTexture = () => {
+          const c = document.createElement("canvas");
+          c.width = 1024; c.height = 512;
+          const g = c.getContext("2d")!;
+          let seed = 7;
+          const rand = () => {
+            seed = (seed * 1664525 + 1013904223) % 4294967296;
+            return seed / 4294967296;
+          };
+          for (let i = 0; i < 260; i++) {
+            const x = rand() * 1024;
+            const y = 40 + rand() * 430;
+            const r = 16 + rand() * 54;
+            const grad = g.createRadialGradient(x, y, 0, x, y, r);
+            grad.addColorStop(0, `rgba(255,255,255,${0.16 + rand() * 0.3})`);
+            grad.addColorStop(1, "rgba(255,255,255,0)");
+            g.fillStyle = grad;
+            g.beginPath();
+            g.ellipse(x, y, r * 2.1, r * 0.55, (rand() - 0.5) * 0.5, 0, Math.PI * 2);
+            g.fill();
+          }
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          return tex;
+        };
+
         const earth = new THREE.Mesh(
-          new THREE.SphereGeometry(0.42, 40, 40),
-          new THREE.MeshStandardMaterial({ color: 0x2f7fe0, roughness: 0.55, emissive: 0x0a2a55 })
+          new THREE.SphereGeometry(0.42, 48, 48),
+          new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.75, metalness: 0.05 })
         );
         scene.add(earth);
+        const clouds = new THREE.Mesh(
+          new THREE.SphereGeometry(0.432, 40, 40),
+          new THREE.MeshStandardMaterial({ map: makeCloudTexture(), transparent: true, depthWrite: false, roughness: 1 })
+        );
+        scene.add(clouds);
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.47, 40, 40),
-          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, side: THREE.BackSide })
+          new THREE.SphereGeometry(0.485, 40, 40),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, side: THREE.BackSide })
         );
         scene.add(atmosphere);
 
-        // Anéis de distância lunar (mesma escala log do 2D)
+        // Estrelas de fundo da cena.
+        {
+          const count = 700;
+          const pos = new Float32Array(count * 3);
+          for (let i = 0; i < count; i++) {
+            const r = 18 + hashSeed("star" + i) * 22;
+            const theta = hashSeed("st" + i) * Math.PI * 2;
+            const phi = Math.acos(2 * hashSeed("sp" + i) - 1);
+            pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+            pos[i * 3 + 1] = r * Math.cos(phi);
+            pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+          }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfdbfe, size: 0.055, transparent: true, opacity: 0.85 })));
+        }
+
         const scale = (lunar: number) => radarRadius(lunar) / 46;
         RADAR_RINGS.forEach((lunar) => {
           const r = scale(lunar);
@@ -79,54 +184,91 @@ export function Radar3D({
           }
           const ring = new THREE.Line(
             new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.LineDashedMaterial({ color: 0x94b8ff, transparent: true, opacity: 0.4, dashSize: 0.09, gapSize: 0.07 })
+            new THREE.LineDashedMaterial({ color: 0x94b8ff, transparent: true, opacity: 0.35, dashSize: 0.09, gapSize: 0.07 })
           );
           ring.computeLineDistances();
           scene.add(ring);
         });
 
+        // --- Asteroides rochosos: poucas geometrias irregulares
+        // compartilhadas (icosaedro com vértices deslocados, flat shading).
+        const rockGeometries = Array.from({ length: 6 }, (_, variant) => {
+          const geo = new THREE.IcosahedronGeometry(1, 1);
+          const position = geo.attributes.position;
+          const v = new THREE.Vector3();
+          for (let i = 0; i < position.count; i++) {
+            v.fromBufferAttribute(position, i);
+            const key = `${variant}:${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
+            const bump = 0.72 + hashSeed(key) * 0.55;
+            v.multiplyScalar(bump);
+            position.setXYZ(i, v.x, v.y * 0.82, v.z);
+          }
+          geo.computeVertexNormals();
+          return geo;
+        });
+        const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x9a8a7a, roughness: 0.95, flatShading: true });
+        const hazardMaterial = new THREE.MeshStandardMaterial({ color: 0xa87a72, roughness: 0.95, flatShading: true, emissive: 0x4a0f18, emissiveIntensity: 0.7 });
+        const orbitMaterial = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.16 });
+        const hazardOrbitMaterial = new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.22 });
+
+        type Body = {
+          mesh: InstanceType<typeof THREE.Mesh>;
+          orbit: ReturnType<typeof orbitFor>;
+          approachMs: number;
+          spin: number;
+          baseScale: number;
+        };
         const group = new THREE.Group();
         scene.add(group);
+        let bodies: Body[] = [];
         const pickables: InstanceType<typeof THREE.Mesh>[] = [];
+        let builtKey = "";
         const buildPoints = () => {
           pickables.length = 0;
+          bodies = [];
           while (group.children.length) {
             const child = group.children.pop() as InstanceType<typeof THREE.Mesh>;
             group.remove(child);
-            child.geometry?.dispose();
+            if ((child as any).geometry && !rockGeometries.includes((child as any).geometry)) {
+              (child as any).geometry.dispose();
+            }
           }
           stateRef.current.points.forEach(({ item, x, y }) => {
-            const px = (x - 200) / 46;
-            const pz = (y - 200) / 46;
-            const height = ((item.approachAt.getTime() % (7 * 86400000)) / (7 * 86400000) - 0.5) * 0.7;
-            const selected = stateRef.current.selectedId === item.id;
+            const angle = Math.atan2(y - 200, x - 200);
+            const radius = Math.hypot(x - 200, y - 200) / 46;
+            const orbit = orbitFor(item.id, Math.max(radius, 0.55), angle);
+            // Linha da órbita inclinada completa.
+            const orbitPts: InstanceType<typeof THREE.Vector3>[] = [];
+            const period = 3 + orbit.radius * 1.6;
+            for (let i = 0; i <= 72; i++) {
+              const p = orbitPosition(orbit, (i / 72) * period);
+              orbitPts.push(new THREE.Vector3(p.x, p.y, p.z));
+            }
+            group.add(new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints(orbitPts),
+              item.hazardous ? hazardOrbitMaterial : orbitMaterial
+            ));
+            const diameterM = ((item.diameterMinKm + item.diameterMaxKm) / 2) * 1000;
+            const baseScale = 0.045 + Math.min(0.085, Math.log10(Math.max(diameterM, 5)) * 0.032);
             const mesh = new THREE.Mesh(
-              new THREE.SphereGeometry(item.hazardous ? 0.085 : 0.065, 18, 18),
-              new THREE.MeshStandardMaterial({
-                color: item.hazardous ? 0xff7a90 : 0x6ee7ff,
-                emissive: item.hazardous ? 0x7a1025 : 0x0a4a66,
-                emissiveIntensity: selected ? 2.2 : 1,
-              })
+              rockGeometries[Math.floor(hashSeed(item.id + ":rock") * rockGeometries.length)],
+              item.hazardous ? hazardMaterial : rockMaterial
             );
-            mesh.position.set(px, height, pz);
-            if (selected) mesh.scale.setScalar(1.7);
+            const selected = stateRef.current.selectedId === item.id;
+            mesh.scale.setScalar(baseScale * (selected ? 1.8 : 1));
+            mesh.rotation.set(hashSeed(item.id) * 3, hashSeed(item.id + "y") * 3, 0);
             mesh.userData.item = item;
             group.add(mesh);
             pickables.push(mesh);
-            const stem = new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints([
-                new THREE.Vector3(px, 0, pz),
-                new THREE.Vector3(px, height, pz),
-              ]),
-              new THREE.LineBasicMaterial({ color: 0x94b8ff, transparent: true, opacity: 0.25 })
-            );
-            group.add(stem);
+            bodies.push({ mesh, orbit, approachMs: item.approachAt.getTime(), spin: 0.2 + hashSeed(item.id + ":spin") * 0.8, baseScale });
           });
         };
         buildPoints();
+        builtKey = stateRef.current.points.length + (stateRef.current.selectedId || "");
         const rebuild = window.setInterval(() => {
-          if ((buildPoints as any)._key !== stateRef.current.points.length + (stateRef.current.selectedId || "")) {
-            (buildPoints as any)._key = stateRef.current.points.length + (stateRef.current.selectedId || "");
+          const key = stateRef.current.points.length + (stateRef.current.selectedId || "");
+          if (key !== builtKey) {
+            builtKey = key;
             buildPoints();
           }
         }, 400);
@@ -135,7 +277,7 @@ export function Radar3D({
         let downAt = 0;
         renderer.domElement.addEventListener("pointerdown", () => (downAt = Date.now()));
         renderer.domElement.addEventListener("pointerup", (event) => {
-          if (Date.now() - downAt > 260) return; // foi arrasto, não clique
+          if (Date.now() - downAt > 260) return;
           const rect = renderer.domElement.getBoundingClientRect();
           const pointer = new THREE.Vector2(
             ((event.clientX - rect.left) / rect.width) * 2 - 1,
@@ -162,10 +304,34 @@ export function Radar3D({
         observer.observe(host);
 
         let frame = 0;
-        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let last = performance.now();
+        let simDay = stateRef.current.day;
         const animate = () => {
           frame = requestAnimationFrame(animate);
-          if (!reduced) earth.rotation.y += 0.0022;
+          const now = performance.now();
+          const dt = Math.min(now - last, 100);
+          last = now;
+          if (!reduced) {
+            earth.rotation.y += 0.0016;
+            clouds.rotation.y += 0.0021;
+          }
+          // 4D: play avança a semana em ~42s e volta ao início.
+          if (stateRef.current.playing && !reduced) {
+            simDay = (simDay + dt / 6000) % 7;
+            if (Math.abs(simDay - stateRef.current.day) > 0.02) setDay(simDay);
+          } else {
+            simDay = stateRef.current.day;
+          }
+          const startMs = Math.min(...stateRef.current.points.map((p) => p.item.approachAt.getTime()), Date.now());
+          const simMs = startMs + simDay * 86400000;
+          for (const body of bodies) {
+            const p = orbitPosition(body.orbit, (simMs - body.approachMs) / 86400000);
+            body.mesh.position.set(p.x, p.y, p.z);
+            if (!reduced) {
+              body.mesh.rotation.y += 0.003 * body.spin;
+              body.mesh.rotation.x += 0.0012 * body.spin;
+            }
+          }
           controls.update();
           renderer.render(scene, camera);
         };
@@ -176,6 +342,7 @@ export function Radar3D({
           window.clearInterval(rebuild);
           observer.disconnect();
           controls.dispose();
+          rockGeometries.forEach((g) => g.dispose());
           renderer.dispose();
           host.removeChild(renderer.domElement);
         };
@@ -187,6 +354,7 @@ export function Radar3D({
       disposed = true;
       cleanup();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (failed) {
@@ -198,16 +366,40 @@ export function Radar3D({
     );
   }
   return (
-    <div
-      ref={hostRef}
-      style={{
-        width: "100%",
-        maxWidth: 520,
-        minWidth: 0,
-        overflow: "hidden",
-        cursor: "grab",
-        touchAction: "pan-y",
-      }}
-    />
+    <div style={{ width: "100%", maxWidth: 520, minWidth: 0 }}>
+      <div
+        ref={hostRef}
+        style={{ width: "100%", maxWidth: 520, minWidth: 0, overflow: "hidden", cursor: "grab", touchAction: "pan-y" }}
+      />
+      <div
+        data-pointer-surface="time-controls"
+        style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 2px 0", flexWrap: "wrap" }}
+      >
+        <button
+          type="button"
+          onClick={() => setPlaying((p) => !p)}
+          aria-label={playing ? "Pausar tempo da semana" : "Reproduzir tempo da semana"}
+          style={{
+            border: "1px solid rgba(125,211,252,.5)", background: "rgba(14,116,233,.18)",
+            color: "#e0f2fe", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13,
+          }}
+        >
+          {playing ? "⏸ Pausar" : "▶ Play da semana"}
+        </button>
+        <input
+          type="range"
+          min={0}
+          max={7}
+          step={0.01}
+          value={day}
+          aria-label="Tempo simulado da semana"
+          onChange={(e) => { setPlaying(false); setDay(Number(e.target.value)); }}
+          style={{ flex: "1 1 140px", minWidth: 0, accentColor: "#38bdf8" }}
+        />
+        <span style={{ fontSize: 12.5, color: "#bae6fd", whiteSpace: "nowrap" }}>
+          {formatDateTime(simDate)}
+        </span>
+      </div>
+    </div>
   );
 }
