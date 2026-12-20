@@ -67,16 +67,26 @@ function readCache(): FeedCache | null {
   try {
     const raw = storageGet(FEED_CACHE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
-    return parsed && parsed.data ? parsed : null;
+    const valid = parsed && typeof parsed.at === "number" && typeof parsed.startDate === "string"
+      && parsed.data && typeof parsed.data.near_earth_objects === "object" && parsed.data.near_earth_objects;
+    if (!valid) { if (raw) storageRemove(FEED_CACHE_KEY); return null; }
+    return parsed;
   } catch {
+    storageRemove(FEED_CACHE_KEY);
     return null;
   }
 }
 function parseFeed(data: FeedData): Approach[] {
-  return Object.values(data.near_earth_objects || {})
-    .flatMap((neos) =>
-      neos.flatMap((neo) =>
-        neo.close_approach_data.map((approach) => ({
+  return Object.values(data?.near_earth_objects || {})
+    .flatMap((neos) => (Array.isArray(neos) ? neos : []))
+    .flatMap((neo) => {
+      const diameter = neo?.estimated_diameter?.kilometers;
+      if (!neo?.id || !neo?.name || !diameter || !Array.isArray(neo.close_approach_data)) return [];
+      return neo.close_approach_data
+        .filter((a) => Number.isFinite(a?.epoch_date_close_approach)
+          && Number.isFinite(Number(a?.miss_distance?.kilometers))
+          && Number.isFinite(Number(a?.relative_velocity?.kilometers_per_hour)))
+        .map((approach) => ({
           id: `${neo.id}-${approach.epoch_date_close_approach}`,
           name: neo.name,
           hazardous: neo.is_potentially_hazardous_asteroid,
@@ -85,10 +95,9 @@ function parseFeed(data: FeedData): Approach[] {
           approachAt: new Date(approach.epoch_date_close_approach),
           distanceKm: Number(approach.miss_distance.kilometers),
           velocityKmh: Number(approach.relative_velocity.kilometers_per_hour),
-          jplUrl: neo.nasa_jpl_url,
-        }))
-      )
-    )
+          jplUrl: neo.nasa_jpl_url || "",
+        }));
+    })
     .sort((a, b) => a.approachAt.getTime() - b.approachAt.getTime());
 }
 
@@ -103,7 +112,7 @@ function readBackoff(): Backoff {
   return { until: 0, strikes: 0 };
 }
 export function backoffMsFor(strikes: number, retryAfterSeconds?: number): number {
-  if (retryAfterSeconds && retryAfterSeconds > 0) return retryAfterSeconds * 1000;
+  if (retryAfterSeconds && retryAfterSeconds > 0) return Math.min(retryAfterSeconds * 1000, 2 * 3600000);
   const base = Math.min(30 * 60000 * 2 ** Math.max(0, strikes - 1), 2 * 3600000);
   return base + Math.random() * 60000; // jitter de até 1min dessincroniza abas/visitantes
 }
@@ -175,7 +184,10 @@ export function fetchApproaches(onUpdate?: (items: Approach[]) => void): Promise
 // mesmo backoff do feed. Clicar no mesmo asteroide nunca rechama a NASA.
 type OrbitalCache = Record<string, { at: number; detail: OrbitalDetail }>;
 function readOrbitalCache(): OrbitalCache {
-  try { return JSON.parse(storageGet(ORBITAL_CACHE_KEY) || "{}"); } catch { return {}; }
+  try {
+    const parsed = JSON.parse(storageGet(ORBITAL_CACHE_KEY) || "{}");
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch { return {}; }
 }
 const orbitalInFlight = new Map<string, Promise<OrbitalDetail>>();
 

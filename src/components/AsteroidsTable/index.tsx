@@ -76,7 +76,8 @@ export function AsteroidsTable() {
   );
   const [favorites, setFavorites] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      const parsed = JSON.parse(localStorage.getItem(FAVORITES_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === "string") : [];
     } catch {
       return [];
     }
@@ -87,7 +88,7 @@ export function AsteroidsTable() {
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => {
-    localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites));
+    try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); } catch {}
   }, [favorites]);
   useEffect(() => {
     setOrbital(null);

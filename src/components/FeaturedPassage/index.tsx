@@ -32,8 +32,14 @@ export function featuredApproach(): Approach {
   };
 }
 
+export function isFeaturedActive(nowMs: number): boolean {
+  return nowMs < FEATURED_PASSAGE.approachAtMs
+    && FEATURED_PASSAGE.approachAtMs - nowMs <= 7 * 86400000;
+}
+
 /** Inclui o destaque sem duplicar se a API já trouxer o 2026 YV. */
-export function withFeaturedApproach(items: Approach[]): Approach[] {
+export function withFeaturedApproach(items: Approach[], nowMs = Date.now()): Approach[] {
+  if (!isFeaturedActive(nowMs)) return items;
   const featured = featuredApproach();
   const rest = items.filter(
     (item) => item.name.replace(/[()]/g, "").trim().toLowerCase() !== "2026 yv"
@@ -136,6 +142,7 @@ export function FeaturedPassage() {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+  if (!isFeaturedActive(now)) return null;
 
   return (
     <Wrap aria-label="Destaque: passagem do asteroide 2026 YV">

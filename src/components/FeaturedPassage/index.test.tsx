@@ -4,6 +4,7 @@ import {
   FeaturedPassage,
   featuredApproach,
   featuredCountdown,
+  isFeaturedActive,
   withFeaturedApproach,
 } from "./index";
 
@@ -13,6 +14,7 @@ describe("FeaturedPassage 2026 YV", () => {
       "2026-12-21T10:01:00.000Z"
     );
     expect(FEATURED_PASSAGE.lunarDistances).toBe(2.658);
+    jest.spyOn(Date, "now").mockReturnValue(FEATURED_PASSAGE.approachAtMs - 86400000);
     render(<FeaturedPassage />);
     expect(screen.getByText(/Asteroide 2026 YV/)).toBeTruthy();
     expect(screen.getByText(/21\/12 às 07:01 \(São Paulo\)/)).toBeTruthy();
@@ -21,10 +23,10 @@ describe("FeaturedPassage 2026 YV", () => {
   });
 
   it("entra nos dados sem duplicar e é a mais próxima", () => {
-    const merged = withFeaturedApproach([
+    const merged = withFeaturedApproach([ 
       { ...featuredApproach(), id: "api", name: "(2026 YV)" },
       { ...featuredApproach(), id: "outro", name: "2026 ZZ", distanceKm: 22.3 * 384400 },
-    ]);
+    ], FEATURED_PASSAGE.approachAtMs - 86400000);
     expect(merged.filter((i) => i.name.includes("2026 YV"))).toHaveLength(1);
     const closest = [...merged].sort((a, b) => a.distanceKm - b.distanceKm)[0];
     expect(closest.name).toBe("2026 YV");
@@ -37,5 +39,12 @@ describe("FeaturedPassage 2026 YV", () => {
     expect(featuredCountdown(FEATURED_PASSAGE.approachAtMs)).toBe(
       "passagem agora"
     );
+  });
+
+  it("destaque expira após a passagem e fora da janela de 7 dias", () => {
+    expect(isFeaturedActive(FEATURED_PASSAGE.approachAtMs - 1000)).toBe(true);
+    expect(isFeaturedActive(FEATURED_PASSAGE.approachAtMs + 1000)).toBe(false);
+    expect(isFeaturedActive(FEATURED_PASSAGE.approachAtMs - 8 * 86400000)).toBe(false);
+    expect(withFeaturedApproach([], FEATURED_PASSAGE.approachAtMs + 1000)).toEqual([]);
   });
 });

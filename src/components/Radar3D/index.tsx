@@ -265,9 +265,9 @@ export function Radar3D({
           });
         };
         buildPoints();
-        builtKey = stateRef.current.points.length + (stateRef.current.selectedId || "");
+        builtKey = stateRef.current.points.map((p) => p.item.id).join("|") + "#" + (stateRef.current.selectedId || "");
         buildRef.current = () => {
-          const key = stateRef.current.points.length + (stateRef.current.selectedId || "");
+          const key = stateRef.current.points.map((p) => p.item.id).join("|") + "#" + (stateRef.current.selectedId || "");
           if (key !== builtKey) {
             builtKey = key;
             buildPoints();
@@ -350,7 +350,11 @@ export function Radar3D({
           observer.disconnect();
           io.disconnect();
           controls.dispose();
-          rockGeometries.forEach((g) => g.dispose());
+          scene.traverse((obj: any) => {
+            obj.geometry?.dispose?.();
+            const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+            mats.forEach((m: any) => { m.map?.dispose?.(); m.dispose?.(); });
+          });
           renderer.dispose();
           host.removeChild(renderer.domElement);
         };

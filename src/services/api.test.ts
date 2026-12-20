@@ -89,3 +89,24 @@ test("orbital: cache persistente e destaque editorial não chama a NASA", async 
   await expect(fetchOrbitalDetail("featured-2026-yv")).resolves.toEqual({});
   expect(mockedGet).toHaveBeenCalledTimes(1);
 });
+
+test("cache corrompido não quebra: descarta e busca na NASA", async () => {
+  localStorage.setItem("near-earth-asteroids:feed-cache:v2", JSON.stringify({ at: "x", data: { near_earth_objects: null } }));
+  mockedGet.mockResolvedValue(okJson(feed));
+  await expect(fetchApproaches()).resolves.toHaveLength(1);
+  expect(mockedGet).toHaveBeenCalledTimes(1);
+});
+
+test("feed com itens incompletos ignora os inválidos sem quebrar", async () => {
+  const broken = { near_earth_objects: { "2026-12-21": [
+    { id: "9", name: "Sem diâmetro" },
+    null,
+    feed.near_earth_objects["2026-12-21"][0],
+  ] } };
+  mockedGet.mockResolvedValue(okJson(broken));
+  await expect(fetchApproaches()).resolves.toHaveLength(1);
+});
+
+test("Retry-After absurdo é limitado a 2h", () => {
+  expect(backoffMsFor(1, 999999)).toBe(2 * 3600000);
+});
