@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius } from "../../domain/asteroids";
 import { hashSeed, orbitFor, orbitPosition } from "./orbit";
+import { PLANETS, planetAngle, planetDrawRadius, planetOrbitRadius } from "../../domain/planets";
 
 /**
  * Radar 3D/4D com Three.js puro lazy: Terra procedural no centro,
@@ -28,8 +29,9 @@ export function Radar3D({
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [playing, setPlaying] = useState(!reduced);
   const [day, setDay] = useState(0); // 0–7 dias da janela
-  const stateRef = useRef({ points, selectedId, onSelect, playing, day });
-  stateRef.current = { points, selectedId, onSelect, playing, day };
+  const [showPlanets, setShowPlanets] = useState(true);
+  const stateRef = useRef({ points, selectedId, onSelect, playing, day, showPlanets });
+  stateRef.current = { points, selectedId, onSelect, playing, day, showPlanets };
   const times = points.map((p) => p.item.approachAt.getTime());
   const windowStart = times.length ? Math.min(...times) : Date.now();
   const simDate = new Date(windowStart + day * 86400000);
@@ -191,6 +193,61 @@ export function Radar3D({
           scene.add(ring);
         });
 
+        // --- Planetas no radar: esferas rotuladas nos anéis de
+        // distância de referência (escala log da vista "Planetas em
+        // escala", mesma régua /46 dos asteroides). Terra já é o
+        // centro; os outros 7 dão dimensão. Interruptor na UI.
+        const planetsGroup = new THREE.Group();
+        scene.add(planetsGroup);
+        const makeLabel = (text: string, color: string) => {
+          const c = document.createElement("canvas");
+          c.width = 256; c.height = 64;
+          const g = c.getContext("2d")!;
+          g.font = "700 30px system-ui, sans-serif";
+          g.textAlign = "center"; g.textBaseline = "middle";
+          g.strokeStyle = "rgba(4,6,18,.9)"; g.lineWidth = 7;
+          g.strokeText(text, 128, 32);
+          g.fillStyle = color;
+          g.fillText(text, 128, 32);
+          const tex = new THREE.CanvasTexture(c);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+          sprite.scale.set(0.66, 0.165, 1);
+          return sprite;
+        };
+        const planetBodies: { mesh: InstanceType<typeof THREE.Mesh>; label: InstanceType<typeof THREE.Sprite>; ring?: InstanceType<typeof THREE.Mesh>; radius: number; angle: number; periodDays: number }[] = [];
+        PLANETS.filter((pl) => pl.name !== "Terra").forEach((pl) => {
+          const radius = planetOrbitRadius(pl.au) / 46;
+          const pts: InstanceType<typeof THREE.Vector3>[] = [];
+          for (let i = 0; i <= 72; i++) {
+            const a = (i / 72) * Math.PI * 2;
+            pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+          }
+          const orbitLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(pts),
+            new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: 0.18 })
+          );
+          planetsGroup.add(orbitLine);
+          const size = Math.max(0.07, planetDrawRadius(pl.diameterKm) / 90);
+          const mesh = new THREE.Mesh(
+            new THREE.SphereGeometry(size, 20, 20),
+            new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.65 })
+          );
+          planetsGroup.add(mesh);
+          let ring: InstanceType<typeof THREE.Mesh> | undefined;
+          if (pl.name === "Saturno") {
+            ring = new THREE.Mesh(
+              new THREE.RingGeometry(size * 1.45, size * 2.25, 40),
+              new THREE.MeshBasicMaterial({ color: 0xe6d3a3, transparent: true, opacity: 0.75, side: THREE.DoubleSide })
+            );
+            ring.rotation.x = Math.PI / 2.4;
+            planetsGroup.add(ring);
+          }
+          const label = makeLabel(`${pl.name} · ${pl.au.toFixed(pl.au < 10 ? 2 : 1).replace(".", ",")} UA`, pl.color);
+          planetsGroup.add(label);
+          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays });
+        });
+
         // --- Asteroides rochosos: poucas geometrias irregulares
         // compartilhadas (icosaedro com vértices deslocados, flat shading).
         const rockGeometries = Array.from({ length: 6 }, (_, variant) => {
@@ -338,6 +395,18 @@ export function Radar3D({
               body.mesh.rotation.x += 0.0012 * body.spin;
             }
           }
+          planetsGroup.visible = stateRef.current.showPlanets;
+          if (planetsGroup.visible) {
+            for (const body of planetBodies) {
+              const a = body.angle + (simDay / body.periodDays) * Math.PI * 2;
+              const x = Math.cos(a) * body.radius;
+              const z = Math.sin(a) * body.radius;
+              body.mesh.position.set(x, 0, z);
+              body.label.position.set(x, 0.24, z);
+              if (body.ring) body.ring.position.set(x, 0, z);
+              if (!reduced) body.mesh.rotation.y += 0.004;
+            }
+          }
           if (!onScreen || document.hidden) return; // fora da tela: nao renderiza
           controls.update();
           renderer.render(scene, camera);
@@ -413,7 +482,21 @@ export function Radar3D({
         <span style={{ fontSize: 12.5, color: "#bae6fd", whiteSpace: "nowrap" }}>
           {formatDateTime(simDate)}
         </span>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#e0f2fe", cursor: "pointer" }}>
+          <input
+            type="checkbox"
+            checked={showPlanets}
+            onChange={(e) => setShowPlanets(e.target.checked)}
+            style={{ accentColor: "#38bdf8", width: 16, height: 16 }}
+          />
+          Mostrar planetas
+        </label>
       </div>
+      {showPlanets && (
+        <p style={{ fontSize: 12, color: "#aebfe8", margin: "4px 2px 0" }}>
+          Planetas nos anéis de referência (distância real ao Sol em UA, escala logarítmica) para dar dimensão às aproximações.
+        </p>
+      )}
     </div>
   );
 }
