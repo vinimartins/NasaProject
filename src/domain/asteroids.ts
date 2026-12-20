@@ -102,8 +102,8 @@ export function groupByDay(items: Approach[]): [string, number][] {
  */
 export const RADAR_RINGS = [20, 50, 100, 200];
 export const RADAR_MAX_RADIUS = 184;
-const RADAR_MIN_LUNAR = 5;
-const RADAR_INNER_RADIUS = 40;
+const RADAR_MIN_LUNAR = 1;
+const RADAR_INNER_RADIUS = 8;
 
 export function radarRadius(lunar: number): number {
   const clamped = Math.min(200, Math.max(RADAR_MIN_LUNAR, lunar));

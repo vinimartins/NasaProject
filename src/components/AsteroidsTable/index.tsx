@@ -17,6 +17,7 @@ import {
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
 import { Radar3D } from "../Radar3D";
+import { withFeaturedApproach } from "../FeaturedPassage";
 import {
   Badge,
   Button,
@@ -90,7 +91,10 @@ export function AsteroidsTable() {
     };
   }, [selected]);
 
-  const upcoming = useMemo(() => upcomingApproaches(items, now), [items, now]);
+  const upcoming = useMemo(
+    () => upcomingApproaches(withFeaturedApproach(items), now),
+    [items, now]
+  );
   const days = useMemo(() => groupByDay(upcoming), [upcoming]);
 
   const filtered = useMemo(() => {

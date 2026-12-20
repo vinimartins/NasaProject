@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
+import { Approach, LUNAR_DISTANCE_KM } from "../../domain/asteroids";
 
 /**
  * Destaque da passagem do 2026 YV, conferido nos dados de aproximação
@@ -16,6 +17,30 @@ export const FEATURED_PASSAGE = {
   velocityKmS: "8,8 km/s",
 };
 
+/** O destaque também entra nos dados: cards, busca, radar e painel. */
+export function featuredApproach(): Approach {
+  return {
+    id: "featured-2026-yv",
+    name: FEATURED_PASSAGE.name,
+    hazardous: false,
+    diameterMinKm: 0.04,
+    diameterMaxKm: 0.089,
+    approachAt: new Date(FEATURED_PASSAGE.approachAtMs),
+    distanceKm: FEATURED_PASSAGE.lunarDistances * LUNAR_DISTANCE_KM,
+    velocityKmh: 8.8 * 3600,
+    jplUrl: "https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html#/?sstr=2026%20YV",
+  };
+}
+
+/** Inclui o destaque sem duplicar se a API já trouxer o 2026 YV. */
+export function withFeaturedApproach(items: Approach[]): Approach[] {
+  const featured = featuredApproach();
+  const rest = items.filter(
+    (item) => item.name.replace(/[()]/g, "").trim().toLowerCase() !== "2026 yv"
+  );
+  return [...rest, featured];
+}
+
 export function featuredCountdown(nowMs: number): string {
   const diff = FEATURED_PASSAGE.approachAtMs - nowMs;
   if (diff <= 0) return "passagem agora";
@@ -30,6 +55,9 @@ export function featuredCountdown(nowMs: number): string {
 
 const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
   margin: 0 0 1rem;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   padding: 1.1rem 1.25rem;
   border-radius: 18px;
   border: 1px solid rgba(110, 231, 255, 0.45);
@@ -60,6 +88,24 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
     gap: 1rem 2rem;
     margin-top: 0.9rem;
     align-items: end;
+  }
+  @media (max-width: 560px) {
+    padding: 1rem;
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.9rem 1rem;
+      align-items: start;
+    }
+    .grid > :first-child { grid-column: 1 / -1; }
+    .countdown {
+      display: block;
+      font-size: clamp(1.4rem, 7.5vw, 2rem);
+      white-space: nowrap;
+      letter-spacing: -0.02em;
+    }
+    h2 { font-size: clamp(1.35rem, 6.5vw, 1.6rem); overflow-wrap: break-word; }
+    .fact strong { font-size: 1.1rem; }
   }
   .countdown {
     font-size: clamp(1.6rem, 5vw, 2.6rem);

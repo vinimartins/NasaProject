@@ -1,7 +1,9 @@
 import styled from "styled-components";
 
 export const Container = styled.header`
-  padding: clamp(2rem, 5vw, 3.75rem) 1rem 1.25rem;
+  padding: clamp(1.5rem, 5vw, 3.75rem) 0.75rem 1.25rem;
+  max-width: 100%;
+  overflow: hidden;
 `;
 export const Content = styled.div`
   max-width: 1180px;
@@ -25,7 +27,8 @@ export const Content = styled.div`
     box-shadow: 0 0 0 0.35rem rgba(94, 234, 160, 0.14);
   }
   h1 {
-    font-size: clamp(2.35rem, 6vw, 4.6rem);
+    font-size: clamp(2rem, 10vw, 4.6rem);
+    overflow-wrap: break-word;
     font-weight: 700;
     line-height: 0.98;
     margin: 0.9rem 0 1rem;

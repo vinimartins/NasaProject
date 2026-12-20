@@ -6,10 +6,12 @@ export const Container = styled.section`
   padding-bottom: 3.5rem;
 `;
 export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
+  min-width: 0;
+  max-width: 100%;
   background: linear-gradient(160deg, rgba(24, 35, 78, 0.72), var(--panel));
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: clamp(1.1rem, 2.5vw, 1.6rem);
+  padding: clamp(0.9rem, 2.5vw, 1.6rem);
   box-shadow: var(--shadow);
   backdrop-filter: blur(16px);
   h2 { font-size: 1.18rem; line-height: 1.25; }
@@ -25,10 +27,10 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
 `;
 export const HeroGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(300px, 1.08fr) minmax(280px, 0.92fr);
+  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
   gap: 1.1rem;
   align-items: stretch;
-  @media (max-width: 860px) { grid-template-columns: 1fr; }
+  @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
 `;
 export const RadarWrap = styled(Panel)`
   display: flex;
@@ -45,7 +47,7 @@ export const RadarWrap = styled(Panel)`
     background: radial-gradient(closest-side, rgba(56, 189, 248, 0.22), transparent);
     pointer-events: none;
   }
-  svg { width: min(100%, 480px); height: auto; position: relative; }
+  svg, canvas { width: min(100%, 480px); max-width: 100%; height: auto; position: relative; display: block; }
   circle.point { cursor: pointer; transition: opacity 0.15s ease; }
   circle.point:hover { opacity: 0.75; }
   .legend {
@@ -77,7 +79,8 @@ export const NextPanel = styled(Panel)`
   .next-when { color: var(--text-body); margin-top: 0.4rem; line-height: 1.55; }
   .countdown {
     font-family: Poppins, Inter, sans-serif;
-    font-size: clamp(2.1rem, 5vw, 3.2rem);
+    font-size: clamp(1.75rem, 8vw, 3.2rem);
+    white-space: nowrap;
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
@@ -101,11 +104,16 @@ export const Stats = styled.div`
   }
   strong { display: block; font-size: 1.5rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
   span { color: var(--text-muted); font-size: 0.78rem; line-height: 1.4; display: block; margin-top: 0.3rem; }
-  @media (max-width: 560px) { grid-template-columns: repeat(3, 1fr); div { padding: 0.75rem; } strong { font-size: 1.2rem; } }
+  @media (max-width: 560px) {
+    grid-template-columns: 1fr 1fr;
+    div { padding: 0.75rem; min-width: 0; }
+    div:last-child { grid-column: 1 / -1; }
+    strong { font-size: 1.2rem; }
+  }
 `;
 export const Controls = styled(Panel)`
   display: grid;
-  grid-template-columns: minmax(200px, 2fr) minmax(150px, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto;
   gap: 0.75rem;
   align-items: end;
   label { color: var(--text-body); display: grid; gap: 0.45rem; font-size: 0.82rem; font-weight: 700; }
@@ -130,13 +138,13 @@ export const Controls = styled(Panel)`
   .chips-row > :first-child { flex: 1 1 auto; min-width: 0; }
   .chips-actions { display: flex; gap: 0.5rem; flex: 0 0 auto; }
   .chips-actions button { min-height: 44px; padding: 0.5rem 0.95rem; font-size: 0.86rem; white-space: nowrap; }
-  @media (max-width: 980px) { grid-template-columns: 1fr 1fr; }
+  @media (max-width: 980px) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   @media (max-width: 640px) {
     .chips-row { flex-direction: column; }
     .chips-actions { width: 100%; }
     .chips-actions button { flex: 1; }
   }
-  @media (max-width: 540px) { grid-template-columns: 1fr; }
+  @media (max-width: 540px) { grid-template-columns: minmax(0, 1fr); button { min-width: 0; white-space: normal; } }
 `;
 export const Button = styled.button<{ active?: boolean }>`
   min-height: 48px;
@@ -155,6 +163,9 @@ export const Chips = styled.div`
   flex-wrap: nowrap;
   gap: 0.5rem;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  max-width: 100%;
   padding-bottom: 0.25rem;
   scrollbar-width: thin;
   button { min-height: 44px; padding: 0.5rem 0.85rem; font-size: 0.86rem; white-space: nowrap; flex: 0 0 auto; }
@@ -191,8 +202,12 @@ export const Cards = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
+  @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
 `;
 export const Card = styled.article.attrs({ "data-pointer-surface": "card" })<{ danger: boolean; selected?: boolean }>`
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   background: linear-gradient(165deg, rgba(26, 38, 84, 0.66), var(--panel));
   border: 1px solid ${({ danger, selected }) =>
     selected ? "var(--accent)" : danger ? "rgba(255,122,144,0.5)" : "var(--border)"};
@@ -244,6 +259,8 @@ export const CardTop = styled.div`
   justify-content: space-between;
   gap: 0.75rem;
   align-items: center;
+  min-width: 0;
+  flex-wrap: wrap;
 `;
 export const FavoriteButton = styled(Button)`
   min-width: 48px;
@@ -270,7 +287,7 @@ export const Detail = styled(Panel)`
   a { color: var(--accent); font-weight: 700; }
   .detail-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
     gap: 0.75rem;
     margin: 1.1rem 0;
   }
