@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius } from "../../domain/asteroids";
 import { hashSeed, orbitFor, orbitPosition } from "./orbit";
 import { PLANETS, planetAngle, planetDrawRadius, planetOrbitRadius } from "../../domain/planets";
+import { usePrefs } from "../../preferences";
 
 /**
  * Radar 3D/4D com Three.js puro lazy: Terra procedural no centro,
@@ -21,6 +22,7 @@ export function Radar3D({
   onSelect: (item: Approach) => void;
   onFallback: () => void;
 }) {
+  const { t } = usePrefs();
   const hostRef = useRef<HTMLDivElement>(null);
   const buildRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
@@ -467,7 +469,7 @@ export function Radar3D({
             color: "#e0f2fe", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13,
           }}
         >
-          {playing ? "⏸ Pausar" : "▶ Play da semana"}
+          {playing ? t("pause") : t("play")}
         </button>
         <input
           type="range"
@@ -489,12 +491,12 @@ export function Radar3D({
             onChange={(e) => setShowPlanets(e.target.checked)}
             style={{ accentColor: "#38bdf8", width: 16, height: 16 }}
           />
-          Mostrar planetas
+          {t("showPlanets")}
         </label>
       </div>
       {showPlanets && (
         <p style={{ fontSize: 12, color: "#aebfe8", margin: "4px 2px 0" }}>
-          Planetas nos anéis de referência (distância real ao Sol em UA, escala logarítmica) para dar dimensão às aproximações.
+          {t("planetsNote")}
         </p>
       )}
     </div>

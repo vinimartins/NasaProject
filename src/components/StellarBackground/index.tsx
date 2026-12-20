@@ -161,7 +161,7 @@ export function StellarBackground() {
   }, []);
 
   return (
-    <Wrapper aria-hidden="true">
+    <Wrapper aria-hidden="true" className="stellar-bg">
       <Nebula />
       <StarCanvas ref={canvasRef} />
       <PointerGlow ref={glowRef} />
