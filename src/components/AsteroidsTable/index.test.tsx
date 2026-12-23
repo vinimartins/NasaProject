@@ -79,3 +79,81 @@ describe("barra de seleção sem sobrepor o radar", () => {
     ).toBeTruthy();
   });
 });
+
+describe("filtro mostrar/ocultar planetas (único, todas as vistas)", () => {
+  it("oculta na escala mantendo Sol+Terra, persiste e volta ao mostrar", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    localStorage.clear();
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 YV", 2.658, 20)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    // Um único controle (antes só existia dentro do radar 3D).
+    const toggles = screen.getAllByLabelText(/Mostrar planetas/);
+    expect(toggles).toHaveLength(1);
+    const toggle = toggles[0] as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Planetas em escala" }));
+    expect(screen.getByRole("button", { name: /Júpiter/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Terra/ })).toBeTruthy();
+
+    fireEvent.click(toggle);
+    expect(toggle.checked).toBe(false);
+    expect(screen.queryByRole("button", { name: /Júpiter/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Netuno/ })).toBeNull();
+    // Sol e Terra (referência) ficam; aviso explica o estado.
+    expect(screen.getByRole("button", { name: /Terra/ })).toBeTruthy();
+    expect(screen.getByText(/Planetas ocultos/)).toBeTruthy();
+    expect(localStorage.getItem("near-earth-asteroids:show-planets")).toBe("0");
+
+    // Trocar de vista não reinicia o filtro.
+    fireEvent.click(screen.getByRole("button", { name: "Asteroides" }));
+    expect((screen.getByLabelText(/Mostrar planetas/) as HTMLInputElement).checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Planetas em escala" }));
+    expect(screen.queryByRole("button", { name: /Júpiter/ })).toBeNull();
+
+    fireEvent.click(screen.getByLabelText(/Mostrar planetas/));
+    expect(screen.getByRole("button", { name: /Júpiter/ })).toBeTruthy();
+    expect(localStorage.getItem("near-earth-asteroids:show-planets")).toBe("1");
+  });
+});
+
+describe("filtro mostrar/ocultar órbitas (independente dos planetas)", () => {
+  it("oculta órbitas na escala mantendo planetas clicáveis; filtros independentes", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    localStorage.clear();
+    const { container } = render(
+      <AsteroidContext.Provider value={{ items: [item("2026 YV", 2.658, 20)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    const orbitsToggle = screen.getByLabelText(/Mostrar órbitas/) as HTMLInputElement;
+    const planetsToggle = screen.getByLabelText(/Mostrar planetas/) as HTMLInputElement;
+    expect(orbitsToggle.checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Planetas em escala" }));
+    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(8);
+
+    fireEvent.click(orbitsToggle);
+    expect(orbitsToggle.checked).toBe(false);
+    expect(planetsToggle.checked).toBe(true);
+    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(0);
+    // Planetas continuam visíveis e clicáveis sem órbita.
+    expect(screen.getByRole("button", { name: /Júpiter/ })).toBeTruthy();
+    expect(screen.getByText(/Órbitas ocultas/)).toBeTruthy();
+    expect(localStorage.getItem("near-earth-asteroids:show-orbits")).toBe("0");
+
+    // Ocultar planetas não mexe no filtro de órbitas e vice-versa.
+    fireEvent.click(planetsToggle);
+    expect(orbitsToggle.checked).toBe(false);
+    fireEvent.click(orbitsToggle);
+    expect(planetsToggle.checked).toBe(false);
+    // Só a órbita da Terra (referência) volta.
+    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(1);
+    expect(container.querySelector('[data-orbit="Terra"]')).toBeTruthy();
+
+    fireEvent.click(planetsToggle);
+    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(8);
+  });
+});

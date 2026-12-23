@@ -23,6 +23,8 @@ export interface WatchRequest {
 export function Radar3D({
   points,
   windowStartMs,
+  showPlanets,
+  showOrbits,
   selectedId,
   onSelect,
   onSelectPlanet,
@@ -32,6 +34,10 @@ export function Radar3D({
   points: RadarPoint[];
   /** Início fixo da janela simulada (sem filtro): filtrar não muda o relógio. */
   windowStartMs: number;
+  /** Filtro global mostrar/ocultar planetas (estado no AsteroidsTable). */
+  showPlanets: boolean;
+  /** Filtro global mostrar/ocultar órbitas, independente do de planetas. */
+  showOrbits: boolean;
   selectedId?: string;
   onSelect: (item: Approach) => void;
   onSelectPlanet?: (planet: Planet) => void;
@@ -48,9 +54,8 @@ export function Radar3D({
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [playing, setPlaying] = useState(!reduced);
   const [day, setDay] = useState(0); // 0–7 dias da janela
-  const [showPlanets, setShowPlanets] = useState(true);
-  const stateRef = useRef({ points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, windowStartMs });
-  stateRef.current = { points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, windowStartMs };
+  const stateRef = useRef({ points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs });
+  stateRef.current = { points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs };
   const simDate = new Date(windowStartMs + day * 86400000);
 
   useEffect(() => {
@@ -464,7 +469,7 @@ export function Radar3D({
             body.object.visible = visible;
             body.hit.visible = visible;
             body.label.visible = visible;
-            body.orbitLine.visible = visible;
+            body.orbitLine.visible = visible && stateRef.current.showOrbits;
             if (body.ring) body.ring.visible = visible;
             const a = body.angle + (simDay / body.periodDays) * Math.PI * 2;
             const x = Math.cos(a) * body.radius;
@@ -594,15 +599,6 @@ export function Radar3D({
         <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-title)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
           {formatDateTime(simDate, lang)}
         </span>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-body)", cursor: "pointer" }}>
-          <input
-            type="checkbox"
-            checked={showPlanets}
-            onChange={(e) => setShowPlanets(e.target.checked)}
-            style={{ accentColor: "#38bdf8", width: 16, height: 16 }}
-          />
-          {t("showPlanets")}
-        </label>
       </div>
       <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 2px 0" }}>
         {t("planetsNote")}
