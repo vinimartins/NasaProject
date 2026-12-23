@@ -18,6 +18,27 @@ export const GlobalStyle = createGlobalStyle`
     --radius: 1.25rem;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
   }
+
+  :root[data-theme="light"] {
+    --background: #eef2fb;
+    --panel: rgba(255, 255, 255, 0.86);
+    --panel-strong: #ffffff;
+    --panel-soft: rgba(37, 99, 235, 0.07);
+    --border: rgba(30, 64, 175, 0.22);
+    --border-strong: rgba(2, 132, 199, 0.55);
+    --text-title: #0b1533;
+    --text-body: #27355e;
+    --text-muted: #4b5a85;
+    --accent: #0369a1;
+    --accent-2: #6d28d9;
+    --danger: #be123c;
+    --green: #047857;
+    --shadow: 0 10px 30px rgba(30, 64, 175, 0.14);
+  }
+  :root[data-theme="light"] .stellar-bg { opacity: 0.14; }
+  :root[data-theme="light"] body {
+    background: linear-gradient(180deg, #f4f7ff 0%, var(--background) 46%, #e2e9fa 100%);
+  }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   html, body { max-width: 100%; overflow-x: hidden; }

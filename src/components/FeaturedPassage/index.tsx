@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import styled from "styled-components";
 import { Approach, LUNAR_DISTANCE_KM } from "../../domain/asteroids";
+import { usePrefs } from "../../preferences";
 
 /**
  * Destaque da passagem do 2026 YV, conferido nos dados de aproximação
@@ -137,6 +138,7 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
 `;
 
 export function FeaturedPassage() {
+  const { t } = usePrefs();
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -146,32 +148,31 @@ export function FeaturedPassage() {
 
   return (
     <Wrap aria-label="Destaque: passagem do asteroide 2026 YV">
-      <p className="kicker">Destaque da semana</p>
-      <h2>Asteroide 2026 YV passa perto da Terra</h2>
+      <p className="kicker">{t("featuredKicker")}</p>
+      <h2>{t("featuredTitle")}</h2>
       <p className="when">
-        Segunda, 21/12 às 07:01 (São Paulo) · 2,658 distâncias lunares
+        {t("featuredWhen")}
       </p>
       <div className="grid">
         <div>
           <strong className="countdown">{featuredCountdown(now)}</strong>
-          <span className="label">contagem regressiva ao vivo</span>
+          <span className="label">{t("countdown")}</span>
         </div>
         <div className="fact">
           <strong>2,658×</strong>
-          <span className="label">a distância da Lua</span>
+          <span className="label">{t("lunarDistance")}</span>
         </div>
         <div className="fact">
           <strong>{FEATURED_PASSAGE.diameterMeters}</strong>
-          <span className="label">diâmetro estimado</span>
+          <span className="label">{t("estimatedDiameter")}</span>
         </div>
         <div className="fact">
           <strong>{FEATURED_PASSAGE.velocityKmS}</strong>
-          <span className="label">velocidade relativa</span>
+          <span className="label">{t("relativeVelocity")}</span>
         </div>
       </div>
       <p className="source">
-        Dados de aproximação da NASA/JPL CNEOS. Passagem segura, sem risco de
-        impacto.
+{t("featuredSource")}
       </p>
     </Wrap>
   );
