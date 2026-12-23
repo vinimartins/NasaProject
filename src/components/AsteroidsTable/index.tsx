@@ -180,6 +180,18 @@ export function AsteroidsTable() {
     setWatch({ item, nonce: Date.now() });
     document.getElementById("radar")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
+  function selectAndShow(item: Approach) {
+    setSelected(item);
+    window.setTimeout(() => {
+      document.getElementById("detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
+  }
+  function selectPlanet(pl: Planet) {
+    setPlanet(pl);
+    window.setTimeout(() => {
+      document.getElementById("planeta-detalhe")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }, 60);
+  }
   function toggleFavorite(id: string) {
     setFavorites((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
@@ -225,8 +237,8 @@ export function AsteroidsTable() {
               : `${t("radarSub")} ${radar3d ? t("radarHint3d") : t("radarHint2d")}`}
           </p>
           <div role="group" aria-label={t("viewGroup")} style={{ display: "flex", gap: ".5rem", margin: ".4rem 0", flexWrap: "wrap", justifyContent: "center" }}>
-            <Button active={view === "asteroids"} onClick={() => setView("asteroids")}>{t("asteroids")}</Button>
-            <Button active={view === "planets"} onClick={() => setView("planets")}>{t("planetsScale")}</Button>
+            <Button active={view === "asteroids"} onClick={() => { setView("asteroids"); setPlanet(null); }}>{t("asteroids")}</Button>
+            <Button active={view === "planets"} onClick={() => { setView("planets"); setPlanet(null); }}>{t("planetsScale")}</Button>
             <Button onClick={() => setMeteorSim(true)}>{t("simulateMeteor")}</Button>
           </div>
           {view === "asteroids" && (
@@ -236,7 +248,7 @@ export function AsteroidsTable() {
           </div>
           )}
           {view === "asteroids" && closestFiltered && (
-            <button type="button" className="closest-callout" onClick={() => setSelected(closestFiltered)}>
+            <button type="button" className="closest-callout" onClick={() => selectAndShow(closestFiltered)}>
               {t("closest")}: <strong>{closestFiltered.name}</strong> · {lunarLabel(closestFiltered)}
             </button>
           )}
@@ -271,8 +283,8 @@ export function AsteroidsTable() {
                     <circle cx={x} cy={y} r={r} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5" />
                     <circle className="point-hit" cx={x} cy={y} r="26" fill="transparent" role="button" tabIndex={0}
                       aria-label={`${planetName(pl, lang)}, ${fmt(pl.au, 3)} ${t("auFromSun")}, ${t("diameterKm")} ${fmtInt(pl.diameterKm)} km`}
-                      onClick={() => setPlanet(pl)}
-                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setPlanet(pl); } }}>
+                      onClick={() => selectPlanet(pl)}
+                      onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPlanet(pl); } }}>
                       <title>{`${planetName(pl, lang)} · ${fmt(pl.au, 2)} UA`}</title>
                     </circle>
                   </g>
@@ -283,7 +295,7 @@ export function AsteroidsTable() {
           {/* 3D fica montado (oculto) ao trocar para escala/2D: o
               tempo simulado não reinicia ao voltar. */}
           <div hidden={view !== "asteroids" || !radar3d} style={{ width: "100%", minWidth: 0 }}>
-            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onSelectPlanet={setPlanet} onFallback={() => setRadar3d(false)} watch={watch} />
+            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onSelectPlanet={selectPlanet} onFallback={() => setRadar3d(false)} watch={watch} />
           </div>
           {view === "asteroids" && !radar3d && (
           <svg viewBox="-24 -24 448 448" role="img" aria-label={t("radarAria")}>
@@ -350,8 +362,11 @@ export function AsteroidsTable() {
           )}
           </div>
           {planet && (
-            <div className="planet-detail" aria-live="polite">
-              <strong>{planetName(planet, lang)}</strong>
+            <div className="planet-detail" id="planeta-detalhe" aria-live="polite">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem" }}>
+                <strong>{planetName(planet, lang)}</strong>
+                <Button aria-label={t("close")} onClick={() => setPlanet(null)}>✕</Button>
+              </div>
               <span>{t("distanceSun")}: {fmt(planet.au, 3)} UA · {fmt(distanceMillionKm(planet))} {t("millionKm")}</span>
               <span>{t("diameterLabel")}: {fmtInt(planet.diameterKm)} km · {fmt(diameterVsEarth(planet), 2)}{t("timesEarth")}</span>
               <span>{t("fullOrbit")}: {fmtInt(planet.periodDays)} {t("days")} ({fmt(planet.periodDays / 365.25, 2)} {t("years")})</span>
@@ -392,7 +407,7 @@ export function AsteroidsTable() {
           </Stats>
           {next && (
             <dl className="next-facts">
-              <div><dt>{t("estimatedDiameterCap")}</dt><dd>{(next.diameterMinKm * 1000).toFixed(0)}–{(next.diameterMaxKm * 1000).toFixed(0)} m</dd></div>
+              <div><dt>{t("estimatedDiameterCap")}</dt><dd>{fmtInt(next.diameterMinKm * 1000)}–{fmtInt(next.diameterMaxKm * 1000)} m</dd></div>
               <div><dt>{t("velocity")}</dt><dd>{fmtInt(next.velocityKmh)} km/h</dd></div>
               {closest && <div><dt>{t("closestWeek")}</dt><dd>{closest.name} · {lunarLabel(closest)}</dd></div>}
             </dl>
@@ -514,7 +529,7 @@ export function AsteroidsTable() {
           <dl className="detail-grid">
             <div><dt>{t("passage")}</dt><dd>{formatDateTime(selected.approachAt, lang)}<br />{t("saoPaulo")}</dd></div>
             <div><dt>{t("distance")}</dt><dd>{lunarLabel(selected)}<br /><small>{fmtInt(selected.distanceKm)} km</small></dd></div>
-            <div><dt>{t("estimatedSize")}</dt><dd>{(selected.diameterMinKm * 1000).toFixed(0)}–{(selected.diameterMaxKm * 1000).toFixed(0)} m<br /><small>{sizeComparison(selected.diameterMaxKm, lang)}</small></dd></div>
+            <div><dt>{t("estimatedSize")}</dt><dd>{fmtInt(selected.diameterMinKm * 1000)}–{fmtInt(selected.diameterMaxKm * 1000)} m<br /><small>{sizeComparison(selected.diameterMaxKm, lang)}</small></dd></div>
             <div><dt>{t("velocity")}</dt><dd>{fmtInt(selected.velocityKmh)} km/h<br /><small>{velocityComparison(selected.velocityKmh, lang)}</small></dd></div>
             {!orbital && <div><dt>{t("orbit")}</dt><dd>{t("loading")}</dd></div>}
             {orbital?.orbitClass && <div><dt>{t("orbitClass")}</dt><dd>{orbital.orbitClass}</dd></div>}
@@ -589,7 +604,7 @@ export function AsteroidsTable() {
                 <div>
                   <dt>{t("diameter")}</dt>
                   <dd>
-                    {(item.diameterMinKm * 1000).toFixed(0)}–{(item.diameterMaxKm * 1000).toFixed(0)} m
+                    {fmtInt(item.diameterMinKm * 1000)}–{fmtInt(item.diameterMaxKm * 1000)} m
                     <small>{sizeComparison(item.diameterMaxKm, lang)}</small>
                   </dd>
                 </div>
@@ -601,7 +616,7 @@ export function AsteroidsTable() {
                   </dd>
                 </div>
               </dl>
-              <Button className="card-action" onClick={() => setSelected(item)}>{t("details")}</Button>
+              <Button className="card-action" onClick={() => selectAndShow(item)}>{t("details")}</Button>
               </>)}
             </Card>
           ))}

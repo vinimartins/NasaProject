@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
 import {
-  CURATED_PLANET_IMAGES,
+  curatedPlanetImage,
   imagedAsteroidName,
-  nasaImageByIdUrl,
+  nasaAssetUrl,
   nasaImageSearchUrl,
-  pickCuratedImage,
+  pickAssetRendition,
   pickNasaImage,
   type NasaImage,
 } from "../../domain/bodyImage";
@@ -25,25 +25,20 @@ async function fetchJson(url: string): Promise<unknown> {
   return r.ok ? r.json() : null;
 }
 
-function fetchNasaImage(nameEn: string, kind: "planet" | "asteroid"): Promise<NasaImage | null> {
-  const key = `${kind}:${nameEn}`;
+/** Só asteroide visitado busca; planeta é URL direta verificada. */
+function fetchAsteroidImage(nameEn: string): Promise<NasaImage | null> {
+  const key = `asteroid:${nameEn}`;
   let pending = cache.get(key);
   if (!pending) {
     pending = (async () => {
-      const curated = kind === "planet" ? CURATED_PLANET_IMAGES[nameEn] : undefined;
-      if (curated?.missionQuery) {
-        const found = pickNasaImage(
-          await fetchJson(nasaImageSearchUrl(nameEn, kind)),
-          nameEn,
-          curated.requiredTerms ?? []
-        );
-        if (found) return { ...found, mission: curated.mission, notePt: curated.notePt, noteEn: curated.noteEn };
-      }
-      if (curated) {
-        const byId = pickCuratedImage(await fetchJson(nasaImageByIdUrl(curated.nasaId)), curated.nasaId);
-        if (byId) return { ...byId, mission: curated.mission, notePt: curated.notePt, noteEn: curated.noteEn };
-      }
-      return pickNasaImage(await fetchJson(nasaImageSearchUrl(nameEn, kind)), nameEn);
+      const candidate = pickNasaImage(await fetchJson(nasaImageSearchUrl(nameEn)), nameEn);
+      if (!candidate) return null;
+      const assets = (await fetchJson(nasaAssetUrl(candidate.nasaId))) as
+        | { collection?: { items?: Array<{ href?: string }> } }
+        | null;
+      const hrefs = (assets?.collection?.items ?? []).map((i) => i.href ?? "");
+      const src = pickAssetRendition(hrefs);
+      return src ? { ...candidate, src } : null;
     })().catch(() => null);
     cache.set(key, pending);
   }
@@ -51,18 +46,19 @@ function fetchNasaImage(nameEn: string, kind: "planet" | "asteroid"): Promise<Na
 }
 
 const Figure = styled.figure`
-  margin: 0.8rem 0 0;
+  margin: 0.8rem auto 0;
   width: 100%;
-  max-width: 640px;
+  max-width: 880px;
   img, svg {
     display: block;
     width: 100%;
-    aspect-ratio: 16 / 10;
-    max-height: 400px;
-    object-fit: cover;
+    margin: 0 auto;
+    max-height: min(72vh, 680px);
+    object-fit: contain;
     border-radius: 14px;
     background: #02040c;
   }
+  svg { aspect-ratio: 16 / 10; }
   figcaption {
     margin-top: 0.45rem;
     font-size: 0.82rem;
@@ -166,25 +162,33 @@ export function BodyImage({
   color?: string;
 }) {
   const { t, lang } = usePrefs();
-  const imagedName = kind === "planet" ? nameEn : imagedAsteroidName(nameEn);
-  const [image, setImage] = useState<NasaImage | null>(null);
-  const [settled, setSettled] = useState(false);
+  const imagedName = kind === "asteroid" ? imagedAsteroidName(nameEn) : null;
+  const planetImage = kind === "planet" ? curatedPlanetImage(nameEn) : null;
+  const [fetched, setFetched] = useState<NasaImage | null>(null);
+  const [settled, setSettled] = useState(kind === "planet");
+  const [failed, setFailed] = useState(false);
+  const image = failed ? null : planetImage ?? fetched;
 
   useEffect(() => {
     let alive = true;
-    setImage(null);
+    setFetched(null);
+    setFailed(false);
+    if (kind === "planet") {
+      setSettled(true);
+      return;
+    }
     setSettled(false);
     if (!imagedName) {
       setSettled(true);
       return;
     }
-    fetchNasaImage(imagedName, kind).then((img) => {
+    fetchAsteroidImage(imagedName).then((img) => {
       if (!alive) return;
-      setImage(img);
+      setFetched(img);
       setSettled(true);
     });
     return () => { alive = false; };
-  }, [imagedName, kind]);
+  }, [imagedName, kind, nameEn]);
 
   if (image) {
     const note = lang === "en" ? image.noteEn : image.notePt;
@@ -192,12 +196,12 @@ export function BodyImage({
       <Figure>
         <img
           src={image.src}
-          srcSet={image.srcSet}
-          sizes="(max-width: 700px) 92vw, 640px"
+          style={image.width ? { maxWidth: image.width } : undefined}
           alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
         />
         <figcaption>
           {t("bodyPhoto")}{image.mission ? ` · ${image.mission}` : ""} — {image.title}

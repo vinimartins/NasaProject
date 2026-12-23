@@ -1,14 +1,14 @@
 /**
- * Imagem realista ao clicar num corpo — curadoria e honestidade:
- * planetas têm ID curado e verificado na NASA Image Library, da missão
- * recente de maior resolução (MESSENGER, Magellan, Apollo/DSCOVR,
- * Hubble, Juno, Cassini, JWST, Voyager). Onde a biblioteca não guarda
- * a missão mais nova (DSCOVR/EPIC, Akatsuki, JWST), a busca é por
- * missão com termos obrigatórios e o ID curado é o fallback — nunca o
- * primeiro resultado genérico (ilustração do Kepler p/ Terra, ruído
- * p/ Netuno). Ilustração, comparação/colagem/diagrama, exoplaneta e
- * © de terceiros são rejeitados. Maior resolução razoável via srcset,
- * sem thumbnail borrado. Asteroide comum: rocha ilustrativa DECLARADA.
+ * Imagem realista ao clicar num corpo — URLs DIRETAS verificadas
+ * visualmente (2026-12-23), sem busca dinâmica: a busca escolhia
+ * ilustração do Kepler p/ Terra, foto de foguete p/ Júpiter e
+ * thumbnail P&B p/ Netuno, e os links da busca são só preview.
+ * Cada planeta aponta para a rendição ~large/~orig conferida em
+ * dimensões reais (1920px na maioria; Mercúrio 504px é o disco
+ * inteiro de maior resolução da biblioteca — exibido sem ampliar).
+ * Crédito único, missão e limite honesto na legenda. Asteroide
+ * comum: rocha ilustrativa DECLARADA; visitado busca foto com
+ * rejeição de ilustração/© e rendições do endpoint /asset.
  */
 
 export const IMAGED_ASTEROIDS = [
@@ -27,62 +27,92 @@ export function imagedAsteroidName(neoName: string): string | null {
 export interface CuratedPlanetImage {
   nasaId: string;
   mission: string;
-  missionQuery?: string;
-  requiredTerms?: string[];
+  title: string;
+  credit: string;
+  /** URL direta da rendição verificada (nunca ~thumb/~medium). */
+  src: string;
+  /** Largura real em px da rendição, conferida no download. */
+  width: number;
+  height: number;
   notePt?: string;
   noteEn?: string;
 }
 
-/** IDs conferidos nas páginas oficiais NASA Photojournal/Science. */
+const asset = (id: string, rendition: string) =>
+  `https://images-assets.nasa.gov/image/${id}/${id}~${rendition}.jpg`;
+
+/** Conferidas visualmente uma a uma (contato 2026-12-23). */
 export const CURATED_PLANET_IMAGES: Record<string, CuratedPlanetImage> = {
-  Mercury: { nasaId: "PIA16850", mission: "MESSENGER" },
+  Mercury: {
+    nasaId: "PIA16850", mission: "MESSENGER", title: "Mercury in enhanced color",
+    credit: "NASA / Johns Hopkins APL / Carnegie Institution",
+    src: asset("PIA16850", "orig"), width: 504, height: 471,
+    notePt: "Cores realçadas da MESSENGER; é o disco inteiro de maior resolução na biblioteca da NASA, exibido sem ampliar.",
+    noteEn: "MESSENGER enhanced color; the highest-resolution full disk in NASA's library, shown without upscaling.",
+  },
   Venus: {
-    nasaId: "PIA00159",
-    mission: "Magellan",
-    missionQuery: "Venus Akatsuki ultraviolet",
-    requiredTerms: ["akatsuki"],
-    notePt: "Mosaico de radar da Magellan (nuvens escondem a superfície); Akatsuki é da JAXA e pode não estar na biblioteca da NASA.",
-    noteEn: "Magellan radar mosaic (clouds hide the surface); Akatsuki is JAXA's and may not be in NASA's library.",
+    nasaId: "PIA23791", mission: "Mariner 10", title: "Venus from Mariner 10",
+    credit: "NASA / JPL-Caltech",
+    src: asset("PIA23791", "orig"), width: 2245, height: 1096,
+    notePt: "Duas vistas das nuvens de Vênus (Mariner 10, 1974); a superfície fica escondida sob as nuvens.",
+    noteEn: "Two views of Venus's clouds (Mariner 10, 1974); the surface hides beneath the clouds.",
   },
   Earth: {
-    nasaId: "AS17-148-22727",
-    mission: "DSCOVR/EPIC",
-    missionQuery: "DSCOVR EPIC Earth full disk",
-    requiredTerms: ["dscovr", "epic"],
+    nasaId: "GSFC_20171208_Archive_e000678", mission: "DSCOVR/EPIC",
+    title: "Earth from DSCOVR/EPIC", credit: "NASA / NOAA",
+    src: asset("GSFC_20171208_Archive_e000678", "large"), width: 1920, height: 1920,
   },
   Mars: {
-    nasaId: "PIA01253",
-    mission: "Hubble",
-    missionQuery: "Mars Hubble full disk",
-    requiredTerms: ["hubble"],
+    nasaId: "GSFC_20171208_Archive_e000332", mission: "Hubble",
+    title: "Mars portrait near close approach", credit: "NASA / ESA / STScI",
+    src: asset("GSFC_20171208_Archive_e000332", "large"), width: 1920, height: 1920,
   },
-  Jupiter: { nasaId: "PIA23801", mission: "Juno" },
-  Saturn: { nasaId: "PIA11141", mission: "Cassini" },
+  Jupiter: {
+    nasaId: "PIA04866", mission: "Cassini", title: "Cassini Jupiter Portrait",
+    credit: "NASA / JPL / Space Science Institute",
+    src: asset("PIA04866", "large"), width: 1536, height: 1920,
+  },
+  Saturn: {
+    nasaId: "PIA11141", mission: "Cassini", title: "Saturn, four years on",
+    credit: "NASA / JPL / Space Science Institute",
+    src: asset("PIA11141", "large"), width: 1920, height: 929,
+  },
   Uranus: {
-    nasaId: "PIA01280",
-    mission: "JWST/NIRCam",
-    missionQuery: "Uranus Webb NIRCam rings",
-    requiredTerms: ["webb"],
-    notePt: "Imagem no infravermelho (JWST/Hubble): cores representativas, não o que o olho veria.",
-    noteEn: "Infrared image (JWST/Hubble): representative colors, not what the eye would see.",
+    nasaId: "PIA02963", mission: "Hubble", title: "Bright clouds on Uranus",
+    credit: "NASA / JPL / STScI",
+    src: asset("PIA02963", "large"), width: 1893, height: 1920,
+    notePt: "Cores representativas (Hubble, infravermelho próximo): não é o que o olho veria.",
+    noteEn: "Representative colors (Hubble, near-infrared): not what the eye would see.",
   },
   Neptune: {
-    nasaId: "PIA01492",
-    mission: "Voyager 2",
-    notePt: "Melhor disco inteiro disponível: Voyager 2, 1989 — única sonda que visitou Netuno; resolução limitada pela época.",
-    noteEn: "Best full disk available: Voyager 2, 1989 — the only spacecraft to visit Neptune; resolution limited by its era.",
+    nasaId: "PIA01492", mission: "Voyager 2", title: "Neptune full disk",
+    credit: "NASA / JPL",
+    src: asset("PIA01492", "large"), width: 1920, height: 1917,
+    notePt: "Voyager 2, 1989 — única sonda que visitou Netuno.",
+    noteEn: "Voyager 2, 1989 — the only spacecraft to visit Neptune.",
   },
 };
 
 export interface NasaImage {
   src: string;
-  srcSet?: string;
   title: string;
   credit: string;
   sourceUrl: string;
   mission?: string;
   notePt?: string;
   noteEn?: string;
+  /** Largura real: o painel nunca amplia além dela (sem borrão). */
+  width?: number;
+}
+
+export function curatedPlanetImage(nameEn: string): NasaImage | null {
+  const c = CURATED_PLANET_IMAGES[nameEn];
+  if (!c) return null;
+  return {
+    src: c.src, title: c.title, credit: c.credit, mission: c.mission,
+    notePt: c.notePt, noteEn: c.noteEn, width: c.width,
+    sourceUrl: `https://images.nasa.gov/details/${encodeURIComponent(c.nasaId)}`,
+  };
 }
 
 interface NasaItem {
@@ -93,11 +123,11 @@ interface NasaItem {
     secondary_creator?: string;
     nasa_id?: string;
   }>;
-  links?: Array<{ href?: string; render?: string; width?: number; height?: number }>;
+  links?: Array<{ href?: string; width?: number }>;
 }
 
 const REJECT =
-  /artist|illustration|rendering|concept art|animation|comparison|compared|side[- ]by[- ]side|collage|montage|diagram|infographic|poster|simulat|kepler|exoplanet|transit|annotated|labeled|labelled|chart/i;
+  /artist|illustration|rendering|concept art|animation|comparison|compared|side[- ]by[- ]side|collage|montage|diagram|infographic|poster|simulat|kepler|exoplanet|transit|annotated|labeled|labelled|chart|launch vehicle|rocket/i;
 const THIRD_PARTY = /©|copyright (?!nasa)/i;
 
 /** Crédito único: sem repetir NASA/centro/criador já citados. */
@@ -116,88 +146,54 @@ export function uniqueCredit(parts: Array<string | undefined>): string {
   return out.join(" / ");
 }
 
-/** Maior resolução razoável: srcset completo; src = maior até 1920px. */
-export function pickRenditions(
-  links: NonNullable<NasaItem["links"]>
-): { src: string; srcSet?: string } | null {
-  const images = links
-    .filter((l) => l.href && /^https:\/\//.test(l.href) && /\.(jpe?g|png)(\?|$)/i.test(l.href))
-    .map((l) => ({ href: l.href as string, width: l.width ?? 0 }));
-  if (!images.length) return null;
-  const sized = images.filter((i) => i.width > 0).sort((a, b) => a.width - b.width);
-  if (!sized.length) {
-    const best =
-      images.find((i) => /~orig\./i.test(i.href)) ??
-      images.find((i) => /~large\./i.test(i.href)) ??
-      images.find((i) => /~medium\./i.test(i.href)) ??
-      images[0];
-    return { src: best.href };
-  }
-  const reasonable = [...sized].reverse().find((i) => i.width <= 1920) ?? sized[sized.length - 1];
-  return {
-    src: reasonable.href,
-    srcSet: sized.map((i) => `${i.href} ${i.width}w`).join(", "),
-  };
+/**
+ * Rendição do endpoint /asset: ~large (1920px) ou ~orig, nunca
+ * thumb/medium/small — os links da busca são só preview borrado.
+ */
+export function pickAssetRendition(hrefs: string[]): string | null {
+  const images = hrefs
+    .map((h) => h.replace(/^http:\/\//, "https://"))
+    .filter((h) => /^https:\/\//.test(h) && /\.(jpe?g|png)(\?|$)/i.test(h));
+  return (
+    images.find((h) => /~large\./i.test(h)) ??
+    images.find((h) => /~orig\./i.test(h)) ??
+    null
+  );
 }
 
-function toImage(item: NasaItem): NasaImage | null {
-  const data = item.data?.[0];
-  if (!data?.title || !item.links) return null;
-  const renditions = pickRenditions(item.links);
-  if (!renditions) return null;
-  return {
-    ...renditions,
-    title: data.title,
-    credit: uniqueCredit(["NASA", data.center, data.secondary_creator]),
-    sourceUrl: data.nasa_id
-      ? `https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id)}`
-      : "https://images.nasa.gov",
-  };
+export interface AsteroidPhotoCandidate extends NasaImage {
+  nasaId: string;
 }
 
+/** Candidato a foto de asteroide visitado; src final vem do /asset. */
 export function pickNasaImage(
   payload: unknown,
-  bodyNameEn: string,
-  requiredTerms: string[] = []
-): NasaImage | null {
+  bodyNameEn: string
+): AsteroidPhotoCandidate | null {
   const items = (payload as { collection?: { items?: NasaItem[] } })?.collection?.items;
   if (!Array.isArray(items)) return null;
   const nameRe = new RegExp(`\\b${bodyNameEn}\\b`, "i");
-  let best: { image: NasaImage; width: number } | null = null;
   for (const item of items) {
     const data = item.data?.[0];
-    if (!data?.title) continue;
+    if (!data?.title || !data.nasa_id) continue;
     const text = `${data.title} ${data.description ?? ""}`;
     if (!nameRe.test(text)) continue;
     if (REJECT.test(text) || THIRD_PARTY.test(text)) continue;
-    if (requiredTerms.some((term) => !text.toLowerCase().includes(term))) continue;
-    const image = toImage(item);
-    if (!image) continue;
-    const width = Math.max(0, ...(item.links ?? []).map((l) => l.width ?? 0));
-    if (!best || width > best.width) best = { image, width };
+    return {
+      src: "",
+      nasaId: data.nasa_id,
+      title: data.title,
+      credit: uniqueCredit(["NASA", data.center, data.secondary_creator]),
+      sourceUrl: `https://images.nasa.gov/details/${encodeURIComponent(data.nasa_id)}`,
+    };
   }
-  return best?.image ?? null;
+  return null;
 }
 
-export function pickCuratedImage(payload: unknown, nasaId: string): NasaImage | null {
-  const items = (payload as { collection?: { items?: NasaItem[] } })?.collection?.items;
-  if (!Array.isArray(items)) return null;
-  const item = items.find(
-    (i) => i.data?.[0]?.nasa_id?.toLowerCase() === nasaId.toLowerCase()
-  );
-  return item ? toImage(item) : null;
+export function nasaImageSearchUrl(bodyNameEn: string): string {
+  return `https://images-api.nasa.gov/search?q=${encodeURIComponent(`${bodyNameEn} asteroid spacecraft`)}&media_type=image&page_size=24`;
 }
 
-export function nasaImageSearchUrl(bodyNameEn: string, kind: "planet" | "asteroid"): string {
-  const curated = kind === "planet" ? CURATED_PLANET_IMAGES[bodyNameEn] : undefined;
-  const q = curated?.missionQuery
-    ? curated.missionQuery
-    : kind === "planet"
-      ? `${bodyNameEn} planet`
-      : `${bodyNameEn} asteroid spacecraft`;
-  return `https://images-api.nasa.gov/search?q=${encodeURIComponent(q)}&media_type=image&page_size=24`;
-}
-
-export function nasaImageByIdUrl(nasaId: string): string {
-  return `https://images-api.nasa.gov/search?nasa_id=${encodeURIComponent(nasaId)}&media_type=image`;
+export function nasaAssetUrl(nasaId: string): string {
+  return `https://images-api.nasa.gov/asset/${encodeURIComponent(nasaId)}`;
 }
