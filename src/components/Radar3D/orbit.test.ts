@@ -1,29 +1,30 @@
-import { hashSeed, orbitFor, orbitPosition } from "./orbit";
+import { flybyFor, flybyOffset, flybyPosition, hashSeed } from "./orbit";
 
-describe("órbitas inclinadas 4D", () => {
-  it("é determinística por asteroide e inclina o plano", () => {
-    const a = orbitFor("2026 YV", 1.2, 0.5);
-    const b = orbitFor("2026 YV", 1.2, 0.5);
-    expect(a).toEqual(b);
-    expect(Math.abs(a.inclination)).toBeLessThanOrEqual(0.575);
+describe("modelo heliocêntrico: flyby junto à Terra, sem órbita geocêntrica", () => {
+  it("é determinístico por asteroide e direção é unitária", () => {
+    const a = flybyFor("2026 YV", 2.658);
+    expect(a).toEqual(flybyFor("2026 YV", 2.658));
+    expect(Math.hypot(a.direction.x, a.direction.y, a.direction.z)).toBeCloseTo(1);
     expect(hashSeed("x")).toBeGreaterThanOrEqual(0);
     expect(hashSeed("x")).toBeLessThan(1);
   });
 
-  it("tempo simulado move o asteroide ao longo da órbita inclinada", () => {
-    const orbit = orbitFor("teste-1", 2.5, 0);
-    const p0 = orbitPosition(orbit, 0);
-    const p1 = orbitPosition(orbit, 1.5);
-    expect(Math.hypot(p1.x - p0.x, p1.y - p0.y, p1.z - p0.z)).toBeGreaterThan(0.2);
-    // Sai do plano equatorial em algum ponto da órbita (inclinação real).
-    const ys = [0, 1, 2, 3, 4, 5].map((d) => Math.abs(orbitPosition(orbit, d).y));
-    expect(Math.max(...ys)).toBeGreaterThan(0.05);
-    // Distância à Terra fica na faixa da elipse (raio ± excentricidade).
-    for (const d of [0, 1, 2, 3]) {
-      const p = orbitPosition(orbit, d);
-      const dist = Math.hypot(p.x, p.y, p.z);
-      expect(dist).toBeGreaterThan(orbit.radius * (1 - orbit.eccentricity) - 0.01);
-      expect(dist).toBeLessThan(orbit.radius * (1 + orbit.eccentricity) + 0.01);
-    }
+  it("afastamento cresce com a distância real (escala log)", () => {
+    expect(flybyOffset(2)).toBeLessThan(flybyOffset(20));
+    expect(flybyOffset(20)).toBeLessThan(flybyOffset(200));
+    expect(flybyOffset(10000)).toBe(flybyOffset(200));
+  });
+
+  it("na passagem está no afastamento; longe dela se afasta, sem voltar", () => {
+    const flyby = flybyFor("teste-1", 30);
+    const at = flybyPosition(flyby, 0);
+    expect(Math.hypot(at.x, at.y, at.z)).toBeCloseTo(flyby.offset, 5);
+    const dist = (d: number) => {
+      const p = flybyPosition(flyby, d);
+      return Math.hypot(p.x, p.y, p.z);
+    };
+    expect(dist(3)).toBeGreaterThan(dist(0));
+    expect(dist(-3)).toBeGreaterThan(dist(0));
+    expect(dist(6)).toBeGreaterThan(dist(3));
   });
 });

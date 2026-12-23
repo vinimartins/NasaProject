@@ -1,13 +1,19 @@
-// Órbitas inclinadas do radar 4D: cada asteroide viaja numa elipse
-// inclinada em torno da Terra; o tempo simulado (play da semana) move
-// o parâmetro orbital. Determinístico por id, sem inventar efeméride:
-// é visualização da passagem (distância = raio na escala log do radar).
-export type OrbitElements = {
-  radius: number; // raio médio na escala do radar
-  eccentricity: number; // 0–0.35, elipse suave
-  inclination: number; // rad, inclinação do plano orbital
-  node: number; // rad, rotação do plano
-  phase: number; // rad, posição no instante da aproximação
+// Modelo heliocêntrico honesto do radar 3D.
+//
+// Sol no centro; planetas (incl. a Terra) orbitam o Sol em posição
+// angular aproximada (longitude média). Asteroides NÃO orbitam a
+// Terra: o feed do NeoWs só traz a aproximação (instante, distância,
+// velocidade), sem elementos orbitais — então cada asteroide é
+// posicionado junto à Terra no instante da passagem, com afastamento
+// em escala log da distância real, e deriva numa trajetória aberta
+// esquemática. Nada de órbita fechada em torno da Terra nem efeméride
+// inventada.
+export type Vec3 = { x: number; y: number; z: number };
+
+export type Flyby = {
+  offset: number;
+  direction: Vec3;
+  drift: Vec3;
 };
 
 export function hashSeed(text: string): number {
@@ -19,36 +25,44 @@ export function hashSeed(text: string): number {
   return (h >>> 0) / 4294967295;
 }
 
-export function orbitFor(id: string, radius: number, approachAngle: number): OrbitElements {
-  const a = hashSeed(id);
-  const b = hashSeed(id + ":inc");
-  const c = hashSeed(id + ":node");
-  return {
-    radius,
-    eccentricity: 0.08 + a * 0.27,
-    inclination: (b - 0.5) * 1.15, // até ~±33°
-    node: c * Math.PI * 2,
-    phase: approachAngle,
-  };
+const unit = (v: Vec3): Vec3 => {
+  const length = Math.hypot(v.x, v.y, v.z) || 1;
+  return { x: v.x / length, y: v.y / length, z: v.z / length };
+};
+
+/** Afastamento esquemático: log da distância real em distâncias lunares. */
+export function flybyOffset(lunarDistance: number): number {
+  const clamped = Math.min(200, Math.max(1, lunarDistance));
+  return 0.14 + 0.5 * (Math.log10(clamped) / Math.log10(200));
 }
 
-/** Posição no instante simulado. dtDays: dias desde a aproximação. */
-export function orbitPosition(
-  orbit: OrbitElements,
-  dtDays: number
-): { x: number; y: number; z: number } {
-  // Período visual: órbitas próximas giram mais rápido (Kepler qualitativo).
-  const periodDays = 3 + orbit.radius * 1.6;
-  const u = orbit.phase + (dtDays / periodDays) * Math.PI * 2;
-  const r = orbit.radius * (1 - orbit.eccentricity * Math.cos(u));
-  // Ponto no plano orbital, depois inclina e gira o plano (node).
-  const px = Math.cos(u) * r;
-  const pz = Math.sin(u) * r;
-  const y = -Math.sin(orbit.inclination) * pz;
-  const zInclined = Math.cos(orbit.inclination) * pz;
+export function flybyFor(id: string, lunarDistance: number): Flyby {
+  const theta = hashSeed(id + ":flyby") * Math.PI * 2;
+  const inclination = (hashSeed(id + ":inc") - 0.5) * 1.1;
+  const direction = unit({
+    x: Math.cos(theta) * Math.cos(inclination),
+    y: Math.sin(inclination),
+    z: Math.sin(theta) * Math.cos(inclination),
+  });
+  const drift = unit({
+    x: -Math.sin(theta),
+    y: (hashSeed(id + ":drift") - 0.5) * 0.6,
+    z: Math.cos(theta),
+  });
+  return { offset: flybyOffset(lunarDistance), direction, drift };
+}
+
+/**
+ * Posição relativa à Terra. dtDays: dias desde a aproximação.
+ * Em dt=0 a distância é o afastamento da passagem; longe dela o
+ * asteroide se afasta (trajetória aberta, nunca volta em órbita).
+ */
+export function flybyPosition(flyby: Flyby, dtDays: number): Vec3 {
+  const spread = flyby.offset * (1 + 0.22 * Math.abs(dtDays));
+  const along = dtDays * 0.16;
   return {
-    x: Math.cos(orbit.node) * px - Math.sin(orbit.node) * zInclined,
-    y,
-    z: Math.sin(orbit.node) * px + Math.cos(orbit.node) * zInclined,
+    x: flyby.direction.x * spread + flyby.drift.x * along,
+    y: flyby.direction.y * spread + flyby.drift.y * along,
+    z: flyby.direction.z * spread + flyby.drift.z * along,
   };
 }

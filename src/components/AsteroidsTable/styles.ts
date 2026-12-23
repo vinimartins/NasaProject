@@ -1,9 +1,9 @@
 import styled from "styled-components";
 
-export const Container = styled.section<{ hasSelection?: boolean }>`
+export const Container = styled.section`
   display: grid;
   gap: 1.1rem;
-  padding-bottom: ${({ hasSelection }) => (hasSelection ? "8.5rem" : "3.5rem")};
+  padding-bottom: 1rem;
 `;
 export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   min-width: 0;
@@ -360,19 +360,19 @@ export const Footer = styled.footer`
   a { color: var(--accent); }
 `;
 
+/* Em fluxo, logo apos o radar: fixed no rodape sobrepunha slider, data
+   e "Mostrar planetas" no meio da pagina (padding no fim nao resolve). */
 export const SelectionSheet = styled.div.attrs({ "data-pointer-surface": "card" })`
-  position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: max(0.75rem, env(safe-area-inset-bottom)); z-index: 50;
-  width: min(560px, calc(100vw - 1.5rem));
-  display: flex; align-items: center; gap: 0.6rem;
+  width: min(720px, 100%);
+  margin: 0 auto;
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
   padding: 0.7rem 0.8rem; border-radius: 1.1rem;
   background: var(--sheet-bg); border: 1px solid var(--border-strong); color: var(--text-title);
-  box-shadow: 0 18px 48px rgba(0,0,0,0.55);
-  div { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
+  box-shadow: var(--shadow);
+  div { flex: 1 1 220px; min-width: 0; display: grid; gap: 0.15rem; }
   strong { overflow-wrap: anywhere; color: var(--text-title); font-size: 1rem; }
   span { color: var(--text-body); font-size: 0.88rem; }
   button { min-height: 44px; flex: 0 0 auto; white-space: nowrap; color: var(--text-title); background: var(--button-active-bg); border-color: var(--border-strong); }
-  @media (max-width: 560px) { bottom: 0; width: 100vw; border-radius: 1.1rem 1.1rem 0 0; }
 `;
 
 export const NextFive = styled(Panel)`
