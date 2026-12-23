@@ -37,6 +37,7 @@ export function Radar3D({
   const hostRef = useRef<HTMLDivElement>(null);
   const buildRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
   const reduced =
     typeof window !== "undefined" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,6 +64,7 @@ export function Radar3D({
         const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 560 ? 1 : 1.25));
         host.appendChild(renderer.domElement);
+        if (!disposed) setReady(true);
         renderer.domElement.style.touchAction = "pan-y";
         renderer.domElement.setAttribute("aria-label", t("radar3dAria"));
 
@@ -217,7 +219,7 @@ export function Radar3D({
           g.fillText(text, 160, 42);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
           sprite.center.set(0.5, 0);
           sprite.renderOrder = 10;
           return sprite;
@@ -228,7 +230,7 @@ export function Radar3D({
         );
         scene.add(sunMesh);
         const sunLabel = makeLabel(t("sun"));
-        sunLabel.scale.set(0.95, 0.24, 1);
+        sunLabel.scale.set(1.25, 0.31, 1);
         sunLabel.position.set(0, bodyRadius3d(SUN_DIAMETER_KM) + 0.1, 0);
         scene.add(sunLabel);
         type PlanetBody = {
@@ -276,9 +278,9 @@ export function Radar3D({
           // Mesmo tamanho legível para todos, ancorado logo acima do
           // corpo (center 0.5,0); o escalonamento por índice só evita
           // colisão entre vizinhos, sem deslocar do planeta.
-          label.scale.set(1.18, 0.295, 1);
+          label.scale.set(1.5, 0.375, 1);
           planetsGroup.add(label);
-          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.08 + (index % 3) * 0.24, isEarth });
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 2) * 0.2, isEarth });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -387,9 +389,13 @@ export function Radar3D({
           if (hit) stateRef.current.onSelect(hit.object.userData.item);
         });
 
+        let framed = false;
         const resize = () => {
-          const width = Math.max(240, Math.min(host!.clientWidth || 400, 640));
-          const height = Math.min(width, 560);
+          // Oculto (troca de vista): não encolhe o canvas; ao voltar,
+          // o ResizeObserver refaz com a largura real.
+          if (!host!.clientWidth) return;
+          const width = Math.max(240, host!.clientWidth);
+          const height = Math.round(Math.min(760, Math.max(300, width * (width < 560 ? 0.92 : 0.62))));
           renderer.setSize(width, height, false);
           renderer.domElement.style.width = "100%";
           renderer.domElement.style.maxWidth = "100%";
@@ -397,6 +403,14 @@ export function Radar3D({
           renderer.domElement.style.display = "block";
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
+          if (!framed) {
+            // Enquadra o sistema inteiro: nada de metade vazia.
+            framed = true;
+            const dist = camera.aspect < 0.9 ? 14.5 : camera.aspect < 1.3 ? 12 : 10.2;
+            camera.position.set(0, dist * 0.55, dist * 0.84);
+            controls.target.set(0, 0, 0);
+            controls.update();
+          }
         };
         resize();
         const observer = new ResizeObserver(resize);
@@ -532,11 +546,13 @@ export function Radar3D({
     );
   }
   return (
-    <div style={{ width: "100%", maxWidth: 640, minWidth: 0 }}>
+    <div style={{ width: "100%", minWidth: 0 }}>
       <div
         ref={hostRef}
-        style={{ width: "100%", maxWidth: 640, minWidth: 0, overflow: "hidden", cursor: "grab", touchAction: "pan-y", borderRadius: 16 }}
-      />
+        style={{ width: "100%", minWidth: 0, overflow: "hidden", cursor: "grab", touchAction: "pan-y", borderRadius: 16, aspectRatio: ready ? undefined : "16 / 10", display: "grid", placeItems: "center" }}
+      >
+        {!ready && <p role="status" style={{ color: "var(--text-muted)", fontSize: 14 }}>{t("loadingScene")}</p>}
+      </div>
       <div
         data-pointer-surface="time-controls"
         style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", marginTop: 8, flexWrap: "wrap", background: "var(--panel-soft)", border: "1px solid var(--border)", borderRadius: 14 }}

@@ -118,3 +118,17 @@ test("janela de assistir centra ±12h na passagem, limitada à semana", () => {
   late.approachAt = new Date(start + 24 * 7 * 3600000);
   expect(watchWindow(late, start)).toEqual({ approachDay: 7, startDay: 6.5, endDay: 7 });
 });
+
+import { filterApproaches } from "./asteroids";
+
+test("filtros: teto em luas, busca sem acento e ordenar por velocidade", () => {
+  const near = approach("Perto", 5, 3);
+  const far = approach("Longe", 2, 80);
+  far.velocityKmh = 90000;
+  const accented = approach("Acentuado Águia", 3, 10);
+  const items = [far, near, accented];
+  expect(filterApproaches(items, { maxLunar: 20 }).map((i) => i.id)).toEqual(["Acentuado Águia", "Perto"]);
+  expect(filterApproaches(items, { search: "aguia" }).map((i) => i.id)).toEqual(["Acentuado Águia"]);
+  expect(filterApproaches(items, { sort: "velocity" })[0].id).toBe("Longe");
+  expect(filterApproaches(items, { sort: "distance" })[0].id).toBe("Perto");
+});
