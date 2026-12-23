@@ -469,7 +469,7 @@ export function Radar3D({
             body.object.visible = visible;
             body.hit.visible = visible;
             body.label.visible = visible;
-            body.orbitLine.visible = visible && stateRef.current.showOrbits;
+            body.orbitLine.visible = stateRef.current.showOrbits; // independência total: órbita mesmo com planeta oculto
             if (body.ring) body.ring.visible = visible;
             const a = body.angle + (simDay / body.periodDays) * Math.PI * 2;
             const x = Math.cos(a) * body.radius;

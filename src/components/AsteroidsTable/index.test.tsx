@@ -144,16 +144,42 @@ describe("filtro mostrar/ocultar órbitas (independente dos planetas)", () => {
     expect(screen.getByText(/Órbitas ocultas/)).toBeTruthy();
     expect(localStorage.getItem("near-earth-asteroids:show-orbits")).toBe("0");
 
-    // Ocultar planetas não mexe no filtro de órbitas e vice-versa.
+    // Independência TOTAL: planetas ocultos + órbitas ligadas = 8 órbitas.
     fireEvent.click(planetsToggle);
     expect(orbitsToggle.checked).toBe(false);
     fireEvent.click(orbitsToggle);
     expect(planetsToggle.checked).toBe(false);
-    // Só a órbita da Terra (referência) volta.
-    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(1);
-    expect(container.querySelector('[data-orbit="Terra"]')).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Júpiter/ })).toBeNull();
+    expect(container.querySelectorAll("[data-orbit]")).toHaveLength(8);
+    expect(container.querySelector('[data-orbit="Júpiter"]')).toBeTruthy();
+    // Texto verdadeiro: não afirma que só Sol/Terra restam com órbitas visíveis.
+    expect(screen.getByText(/órbitas seguem o filtro próprio/)).toBeTruthy();
 
     fireEvent.click(planetsToggle);
     expect(container.querySelectorAll("[data-orbit]")).toHaveLength(8);
+  });
+});
+
+describe("vistas: aria-pressed e toggles no radar 2D", () => {
+  it("aria-pressed nas vistas/radar; toggles desabilitados só no 2D", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    localStorage.clear();
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 YV", 2.658, 20)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    expect(screen.getByRole("button", { name: "Asteroides" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Planetas em escala" }).getAttribute("aria-pressed")).toBe("false");
+    // jsdom sem WebGL: Radar3D cai para 2D (onFallback) — aria-pressed reflete.
+    expect(screen.getByRole("button", { name: "Radar 2D" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Radar 3D" }).getAttribute("aria-pressed")).toBe("false");
+    expect((screen.getByLabelText(/Mostrar planetas/) as HTMLInputElement).disabled).toBe(true);
+    expect((screen.getByLabelText(/Mostrar órbitas/) as HTMLInputElement).disabled).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: "Planetas em escala" }));
+    expect(screen.getByRole("button", { name: "Planetas em escala" }).getAttribute("aria-pressed")).toBe("true");
+    expect((screen.getByLabelText(/Mostrar planetas/) as HTMLInputElement).disabled).toBe(false);
+    expect((screen.getByLabelText(/Mostrar órbitas/) as HTMLInputElement).disabled).toBe(false);
   });
 });

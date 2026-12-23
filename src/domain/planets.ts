@@ -40,13 +40,13 @@ export function visiblePlanets(showPlanets: boolean): Planet[] {
 }
 
 /**
- * Filtro mostrar/ocultar órbitas, independente do de planetas:
- * órbita só aparece se o planeta está visível E órbitas ligadas.
- * Planeta sem órbita continua clicável/rotulado. No radar 2D os
- * anéis são distância de passagem (não órbitas) e não somem.
+ * Filtro mostrar/ocultar órbitas: independência TOTAL do filtro de
+ * planetas — órbitas aparecem mesmo com os planetas ocultos (e
+ * vice-versa). No radar 2D os anéis são distância de passagem
+ * (não órbitas) e os toggles ficam desabilitados lá.
  */
-export function orbitVisible(planet: Planet, showPlanets: boolean, showOrbits: boolean): boolean {
-  return showOrbits && planetVisible(planet, showPlanets);
+export function orbitVisible(showOrbits: boolean): boolean {
+  return showOrbits;
 }
 
 /**
