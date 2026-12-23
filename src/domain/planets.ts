@@ -168,7 +168,13 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
     }
     const collides = (c: { x: number; y: number }) =>
       placed.some((o) => Math.abs(c.x - o.x) < w + 2 && Math.abs(c.y - o.y) < h + 2) ||
-      bodies.some((b, j) => j !== i && Math.abs(c.x - b.x) < w / 2 + 4 && Math.abs(c.y - b.y) < h / 2 + 4) ||
+      // Inclui o PRÓPRIO planeta: excluir ele deixava o círculo de
+      // Netuno sobre o próprio rótulo ("Netu…o") na validação visual.
+      bodies.some(
+        (b, j) =>
+          Math.abs(c.x - b.x) < w / 2 + planetDrawRadius(PLANETS[j].diameterKm) + 2 &&
+          Math.abs(c.y - b.y) < h / 2 + planetDrawRadius(PLANETS[j].diameterKm) + 2
+      ) ||
       (Math.abs(c.x - SCALE_CENTER.x) < w / 2 + 4 && Math.abs(c.y - SCALE_CENTER.y) < h / 2 + 4);
     const chosen = candidates.find((c) => !collides(c)) ?? anchor;
     placed.push(chosen);

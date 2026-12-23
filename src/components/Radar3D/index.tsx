@@ -3,7 +3,7 @@ import { Approach, LUNAR_DISTANCE_KM, RadarPoint, formatDateTime, watchWindow } 
 import { Flyby, flybyFor, flybyPosition, hashSeed } from "./orbit";
 import {
   ASTEROID_SELECTED_SCALE, EARTH_DIAMETER_KM, PLANETS, SUN_DIAMETER_KM, asteroidRadius3d,
-  bodyRadius3d, planetAngle, planetName, planetOrbitRadius,
+  bodyRadius3d, planetAngle, planetName, planetOrbitRadius, Planet,
 } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
 
@@ -25,6 +25,7 @@ export function Radar3D({
   windowStartMs,
   selectedId,
   onSelect,
+  onSelectPlanet,
   onFallback,
   watch,
 }: {
@@ -33,6 +34,7 @@ export function Radar3D({
   windowStartMs: number;
   selectedId?: string;
   onSelect: (item: Approach) => void;
+  onSelectPlanet?: (planet: Planet) => void;
   onFallback: () => void;
   watch?: WatchRequest | null;
 }) {
@@ -47,8 +49,8 @@ export function Radar3D({
   const [playing, setPlaying] = useState(!reduced);
   const [day, setDay] = useState(0); // 0–7 dias da janela
   const [showPlanets, setShowPlanets] = useState(true);
-  const stateRef = useRef({ points, selectedId, onSelect, playing, day, showPlanets, windowStartMs });
-  stateRef.current = { points, selectedId, onSelect, playing, day, showPlanets, windowStartMs };
+  const stateRef = useRef({ points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, windowStartMs });
+  stateRef.current = { points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, windowStartMs };
   const simDate = new Date(windowStartMs + day * 86400000);
 
   useEffect(() => {
@@ -241,6 +243,7 @@ export function Radar3D({
           ring?: InstanceType<typeof THREE.Mesh>;
           radius: number; angle: number; periodDays: number;
           labelLift: number; isEarth: boolean;
+          hit: InstanceType<typeof THREE.Mesh>;
         };
         const planetBodies: PlanetBody[] = [];
         PLANETS.forEach((pl, index) => {
@@ -281,7 +284,15 @@ export function Radar3D({
           // colisão entre vizinhos, sem deslocar do planeta.
           label.scale.set(1.5, 0.375, 1);
           planetsGroup.add(label);
-          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 4) * 0.17, isEarth });
+          // Alvo de clique invisível maior que o corpo: clicar no
+          // planeta abre o painel com imagem realista.
+          const hit = new THREE.Mesh(
+            new THREE.SphereGeometry(Math.max(size * 2.2, 0.22), 10, 10),
+            new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false })
+          );
+          hit.userData.planet = pl;
+          planetsGroup.add(hit);
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 4) * 0.17, isEarth, hit });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -386,8 +397,10 @@ export function Radar3D({
             -((event.clientY - rect.top) / rect.height) * 2 + 1
           );
           raycaster.setFromCamera(pointer, camera);
-          const hit = raycaster.intersectObjects(pickables)[0];
-          if (hit) stateRef.current.onSelect(hit.object.userData.item);
+          const planetHits = planetBodies.filter((b) => b.hit.visible).map((b) => b.hit);
+          const hit = raycaster.intersectObjects([...planetHits, ...pickables])[0];
+          if (hit?.object.userData.planet) stateRef.current.onSelectPlanet?.(hit.object.userData.planet);
+          else if (hit) stateRef.current.onSelect(hit.object.userData.item);
         });
 
         let framed = false;
@@ -449,6 +462,7 @@ export function Radar3D({
           for (const body of planetBodies) {
             const visible = body.isEarth || stateRef.current.showPlanets;
             body.object.visible = visible;
+            body.hit.visible = visible;
             body.label.visible = visible;
             body.orbitLine.visible = visible;
             if (body.ring) body.ring.visible = visible;
@@ -456,6 +470,7 @@ export function Radar3D({
             const x = Math.cos(a) * body.radius;
             const z = Math.sin(a) * body.radius;
             body.object.position.set(x, 0, z);
+            body.hit.position.set(x, 0, z);
             body.label.position.set(x, body.labelLift, z);
             if (body.ring) body.ring.position.set(x, 0, z);
             if (body.isEarth) earthPos = { x, y: 0, z };

@@ -113,9 +113,9 @@ describe("rótulos dos planetas ancorados no planeta", () => {
           const dy = Math.abs(entries[i].label.y - entries[j].label.y);
           expect(dx >= box.width || dy >= box.height).toBe(true);
         }
-        // Não cobre o ponto de outro planeta (Saturno ≠ Netuno).
+        // Não cobre o ponto de nenhum planeta, nem o próprio
+        // (Saturno ≠ Netuno; círculo de Netuno sobre "Netu…o").
         for (const other of entries) {
-          if (other === entries[i]) continue;
           const covers =
             Math.abs(entries[i].label.x - other.pos.x) < box.width / 2 &&
             Math.abs(entries[i].label.y - other.pos.y) < box.height / 2;
