@@ -8,7 +8,7 @@ export const Container = styled.section`
 export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   min-width: 0;
   max-width: 100%;
-  background: linear-gradient(160deg, rgba(24, 35, 78, 0.72), var(--panel));
+  background: var(--panel-grad);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: clamp(0.9rem, 2.5vw, 1.6rem);
@@ -50,18 +50,23 @@ export const RadarWrap = styled(Panel)`
   }
   svg, canvas { width: min(100%, 480px); max-width: 100%; height: auto; position: relative; display: block; }
   circle.point-hit { cursor: pointer; outline: none; }
+  .svg-label {
+    fill: var(--svg-label); stroke: var(--svg-label-stroke);
+    stroke-width: 3.5; paint-order: stroke; font-weight: 700;
+  }
+  .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 3 6; }
   circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
   .radar-stage { position: relative; width: min(100%, 520px); }
   .closest-callout {
     min-height: 44px; margin: 0.5rem 0 0.25rem; padding: 0.55rem 1rem;
     border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
-    background: rgba(110,231,255,0.16); color: var(--text-title); font-size: 0.9rem;
+    background: var(--button-active-bg); color: var(--text-title); font-size: 0.9rem;
   }
   .radar-empty { color: var(--text-body); margin: 0.5rem 0; }
   .radar-tooltip {
     position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 3;
     max-width: 92%; padding: 0.5rem 0.8rem; border-radius: 0.75rem; pointer-events: none;
-    background: rgba(4,8,24,0.94); border: 1px solid var(--border-strong);
+    background: var(--tooltip-bg); border: 1px solid var(--border-strong);
     color: var(--text-title); font-size: 0.85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
@@ -148,7 +153,7 @@ export const Controls = styled(Panel)`
     width: 100%;
     border: 1px solid var(--border);
     border-radius: 0.85rem;
-    background: rgba(5, 9, 28, 0.72);
+    background: var(--input-bg);
     color: var(--text-title);
     padding: 0 0.95rem;
   }
@@ -176,7 +181,7 @@ export const Button = styled.button<{ active?: boolean }>`
   min-height: 48px;
   border: 1px solid ${({ active }) => (active ? "var(--accent)" : "var(--border)")};
   border-radius: 999px;
-  background: ${({ active }) => (active ? "rgba(110,231,255,0.18)" : "rgba(255,255,255,0.05)")};
+  background: ${({ active }) => (active ? "var(--button-active-bg)" : "var(--button-bg)")};
   color: var(--text-title);
   font-weight: 700;
   font-size: 0.9rem;
@@ -202,7 +207,7 @@ export const DayChart = styled.div`
   min-height: 128px;
   padding-top: 0.6rem;
   button { text-align: center; color: var(--text-body); font-size: 0.78rem; line-height: 1.45; min-width: 44px; min-height: 44px; background: none; border: 1px solid transparent; border-radius: 0.75rem; cursor: pointer; padding: 0.25rem 0; }
-  button.active { border-color: var(--accent); background: rgba(110,231,255,0.14); }
+  button.active { border-color: var(--accent); background: var(--button-active-bg); }
   button strong { color: var(--text-title); font-size: 0.85rem; }
   i {
     display: block;
@@ -226,17 +231,20 @@ export const ResultsHead = styled.div`
 `;
 export const Cards = styled.div`
   display: grid;
+  align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
   gap: 1rem;
   @media (max-width: 560px) { grid-template-columns: minmax(0, 1fr); }
 `;
-export const Card = styled.article.attrs({ "data-pointer-surface": "card" })<{ danger: boolean; selected?: boolean }>`
-  content-visibility: auto;
-  contain-intrinsic-size: auto 340px;
+export const Card = styled.article.attrs({ "data-pointer-surface": "card" })<{ danger: boolean; selected?: boolean; minimized?: boolean }>`
+  /* Minimizado não herda a altura intrínseca do expandido nem estica na linha. */
+  content-visibility: ${({ minimized }) => (minimized ? "visible" : "auto")};
+  contain-intrinsic-size: auto ${({ minimized }) => (minimized ? "110px" : "340px")};
+  align-self: start;
   min-width: 0;
   max-width: 100%;
   overflow: hidden;
-  background: linear-gradient(165deg, rgba(26, 38, 84, 0.66), var(--panel));
+  background: var(--card-grad);
   border: 1px solid ${({ danger, selected }) =>
     selected ? "var(--accent)" : danger ? "rgba(255,122,144,0.5)" : "var(--border)"};
   border-radius: var(--radius);
@@ -304,8 +312,8 @@ export const Badge = styled.span<{ danger: boolean }>`
   padding: 0.35rem 0.7rem;
   font-size: 0.74rem;
   font-weight: 800;
-  color: ${({ danger }) => (danger ? "#ffe0e6" : "#c9f7dc")};
-  background: ${({ danger }) => (danger ? "rgba(255,107,129,0.2)" : "rgba(74,222,128,0.15)")};
+  color: ${({ danger }) => (danger ? "var(--badge-danger-text)" : "var(--badge-ok-text)")};
+  background: ${({ danger }) => (danger ? "var(--badge-danger-bg)" : "var(--badge-ok-bg)")};
   border: 1px solid ${({ danger }) => (danger ? "rgba(255,122,144,.45)" : "rgba(94,234,160,.35)")};
 `;
 export const Detail = styled(Panel)`
@@ -358,7 +366,7 @@ export const SelectionSheet = styled.div.attrs({ "data-pointer-surface": "card" 
   width: min(560px, calc(100vw - 1.5rem));
   display: flex; align-items: center; gap: 0.6rem;
   padding: 0.7rem 0.8rem; border-radius: 1.1rem;
-  background: rgba(8, 14, 38, 0.97); border: 1px solid var(--border-strong);
+  background: var(--sheet-bg); border: 1px solid var(--border-strong); color: var(--text-title);
   box-shadow: 0 18px 48px rgba(0,0,0,0.55);
   div { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
   strong { overflow-wrap: anywhere; }

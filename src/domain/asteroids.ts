@@ -22,8 +22,11 @@ export function dayKey(date: Date): string {
   }).format(date);
 }
 
-export function formatDateTime(date: Date): string {
-  return new Intl.DateTimeFormat("pt-BR", {
+export type Lang = "pt" | "en";
+export const localeOf = (lang: Lang) => (lang === "en" ? "en-US" : "pt-BR");
+
+export function formatDateTime(date: Date, lang: Lang = "pt"): string {
+  return new Intl.DateTimeFormat(localeOf(lang), {
     timeZone: TIME_ZONE,
     day: "2-digit",
     month: "short",
@@ -32,21 +35,24 @@ export function formatDateTime(date: Date): string {
   }).format(date);
 }
 
-export function sizeComparison(diameterKm: number): string {
+export function sizeComparison(diameterKm: number, lang: Lang = "pt"): string {
   const meters = diameterKm * 1000;
-  if (meters < 15) return "menor que um ônibus";
-  if (meters < 35) return "tamanho de uma baleia-azul";
-  if (meters < 120) return "comparável a um campo de futebol";
-  if (meters < 400) return "comparável à Torre Eiffel";
-  return "maior que a Torre Eiffel";
+  const en = lang === "en";
+  if (meters < 15) return en ? "smaller than a bus" : "menor que um ônibus";
+  if (meters < 35) return en ? "the size of a blue whale" : "tamanho de uma baleia-azul";
+  if (meters < 120) return en ? "comparable to a football field" : "comparável a um campo de futebol";
+  if (meters < 400) return en ? "comparable to the Eiffel Tower" : "comparável à Torre Eiffel";
+  return en ? "taller than the Eiffel Tower" : "maior que a Torre Eiffel";
 }
 
-export function velocityComparison(velocityKmh: number): string {
+export function velocityComparison(velocityKmh: number, lang: Lang = "pt"): string {
   const sound = velocityKmh / 1235;
   const iss = velocityKmh / 27600;
-  return `${sound.toFixed(1).replace(".", ",")}× a velocidade do som · ${iss
-    .toFixed(1)
-    .replace(".", ",")}× a ISS`;
+  const fmt = (n: number) =>
+    n.toLocaleString(localeOf(lang), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  return lang === "en"
+    ? `${fmt(sound)}× the speed of sound · ${fmt(iss)}× the ISS`
+    : `${fmt(sound)}× a velocidade do som · ${fmt(iss)}× a ISS`;
 }
 
 export function toCsv(items: Approach[]): string {

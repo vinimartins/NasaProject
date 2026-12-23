@@ -72,9 +72,8 @@ A suíte cobre domínio, cache/429 do cliente NASA, órbita do radar, cometa do 
 
 ## Estado e roadmap honesto
 
-- ✅ No ar: radar 3D com planetas, destaque, filtros, CSV, cache anti-429.
-- 🔀 [PR #20](https://github.com/vinimartins/NasaProject/pull/20) aberta (cards minimizáveis, PT/EN e tema claro/escuro) — **ainda não mergeada nem publicada**; a demo acima não tem esses recursos.
-- ⏳ Pendente: validação visual completa das interações e do mobile após a republicação.
+- ✅ No ar: radar 3D/2D com planetas rotulados, cards minimizáveis, PT/EN, tema claro/escuro, destaque, filtros, CSV e cache anti-429 ([PR #20](https://github.com/vinimartins/NasaProject/pull/20) mergeada e publicada).
+- ⏳ Pendente: validação visual do mobile (~390px) em aparelho/emulador real.
 
 ## Autor
 

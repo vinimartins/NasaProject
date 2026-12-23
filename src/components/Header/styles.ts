@@ -33,7 +33,7 @@ export const Content = styled.div`
     line-height: 0.98;
     margin: 0.55rem 0 0.6rem;
     max-width: 820px;
-    background: linear-gradient(92deg, #ffffff 20%, #bfefff 58%, var(--accent-2));
+    background: var(--title-grad);
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
@@ -54,7 +54,7 @@ export const Content = styled.div`
   .meta span,
   .meta a.demo-link {
     border: 1px solid var(--border);
-    background: rgba(255, 255, 255, 0.045);
+    background: var(--chip-bg);
     border-radius: 999px;
     color: var(--text-body);
     font-size: 0.82rem;

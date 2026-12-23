@@ -1,4 +1,4 @@
-import { dayKey, sizeComparison, toCsv, velocityComparison } from "./asteroids";
+import { dayKey, formatDateTime, sizeComparison, toCsv, velocityComparison } from "./asteroids";
 
 test("agrupa o dia no fuso de São Paulo", () => {
   expect(dayKey(new Date("2026-12-19T02:30:00Z"))).toBe("2026-12-18");
@@ -80,6 +80,13 @@ test("medidor de distância é monotônico na escala log", () => {
   expect(distanceMeterPercent(1)).toBe(0);
   expect(distanceMeterPercent(20)).toBeGreaterThan(distanceMeterPercent(5));
   expect(distanceMeterPercent(200)).toBe(100);
+});
+
+test("comparações e data em inglês quando lang=en", () => {
+  expect(sizeComparison(0.03, "en")).toContain("blue whale");
+  expect(velocityComparison(27600, "en")).toContain("1.0× the ISS");
+  expect(formatDateTime(new Date("2026-12-21T10:01:00Z"), "en")).toMatch(/Dec/);
+  expect(formatDateTime(new Date("2026-12-21T10:01:00Z"))).toMatch(/dez/);
 });
 
 test("próximas 5 aproximações em ordem, sem passadas nem além da janela", () => {
