@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Approach, LUNAR_DISTANCE_KM, RadarPoint, formatDateTime, watchWindow } from "../../domain/asteroids";
 import { Flyby, flybyFor, flybyPosition, hashSeed } from "./orbit";
-import { PLANETS, planetAngle, planetDrawRadius, planetName, planetOrbitRadius } from "../../domain/planets";
+import {
+  ASTEROID_SELECTED_SCALE, EARTH_DIAMETER_KM, PLANETS, SUN_DIAMETER_KM, asteroidRadius3d,
+  bodyRadius3d, planetAngle, planetName, planetOrbitRadius,
+} from "../../domain/planets";
 import { usePrefs } from "../../preferences";
 
 /**
@@ -154,19 +157,20 @@ export function Radar3D({
           return tex;
         };
 
+        const earthRadius = bodyRadius3d(EARTH_DIAMETER_KM);
         const earthGroup = new THREE.Group();
         const earth = new THREE.Mesh(
-          new THREE.SphereGeometry(0.17, 32, 32),
+          new THREE.SphereGeometry(earthRadius, 32, 32),
           new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.75, metalness: 0.05 })
         );
         earthGroup.add(earth);
         const clouds = new THREE.Mesh(
-          new THREE.SphereGeometry(0.175, 24, 24),
+          new THREE.SphereGeometry(earthRadius * 1.03, 24, 24),
           new THREE.MeshStandardMaterial({ map: makeCloudTexture(), transparent: true, depthWrite: false, roughness: 1 })
         );
         earthGroup.add(clouds);
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.196, 24, 24),
+          new THREE.SphereGeometry(earthRadius * 1.16, 24, 24),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, side: THREE.BackSide })
         );
         earthGroup.add(atmosphere);
@@ -196,35 +200,36 @@ export function Radar3D({
         scene.add(planetsGroup);
         const makeLabel = (text: string) => {
           const c = document.createElement("canvas");
-          c.width = 320; c.height = 88;
+          c.width = 320; c.height = 80;
           const g = c.getContext("2d")!;
-          g.font = "800 44px system-ui, sans-serif";
+          g.font = "800 50px system-ui, sans-serif";
           const w = Math.min(312, g.measureText(text).width + 44);
           const x = (320 - w) / 2;
           g.beginPath();
-          g.roundRect(x, 10, w, 68, 34);
-          g.fillStyle = theme === "light" ? "rgba(255,255,255,.92)" : "rgba(4,8,24,.88)";
+          g.roundRect(x, 6, w, 68, 34);
+          g.fillStyle = theme === "light" ? "rgba(255,255,255,.97)" : "rgba(6,10,30,.95)";
           g.fill();
-          g.strokeStyle = theme === "light" ? "rgba(30,64,175,.55)" : "rgba(148,184,255,.6)";
+          g.strokeStyle = theme === "light" ? "rgba(30,64,175,.85)" : "rgba(148,184,255,.9)";
           g.lineWidth = 3;
           g.stroke();
           g.textAlign = "center"; g.textBaseline = "middle";
-          g.fillStyle = theme === "light" ? "#101a3d" : "#eaf2ff";
-          g.fillText(text, 160, 46);
+          g.fillStyle = theme === "light" ? "#0b1533" : "#ffffff";
+          g.fillText(text, 160, 42);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+          sprite.center.set(0.5, 0);
           sprite.renderOrder = 10;
           return sprite;
         };
         const sunMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(0.34, 28, 28),
+          new THREE.SphereGeometry(bodyRadius3d(SUN_DIAMETER_KM), 28, 28),
           new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
         );
         scene.add(sunMesh);
         const sunLabel = makeLabel(t("sun"));
-        sunLabel.scale.set(0.62, 0.17, 1);
-        sunLabel.position.set(0, 0.58, 0);
+        sunLabel.scale.set(0.95, 0.24, 1);
+        sunLabel.position.set(0, bodyRadius3d(SUN_DIAMETER_KM) + 0.1, 0);
         scene.add(sunLabel);
         type PlanetBody = {
           object: InstanceType<typeof THREE.Object3D>;
@@ -244,11 +249,15 @@ export function Radar3D({
           }
           const orbitLine = new THREE.Line(
             new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: theme === "light" ? 0.55 : 0.35 })
+            new THREE.LineBasicMaterial({
+              color: pl.name === "Terra" ? (theme === "light" ? 0x0284c7 : 0x38bdf8) : (theme === "light" ? 0x3b4a7a : 0x8fb0e8),
+              transparent: true,
+              opacity: pl.name === "Terra" ? 0.85 : theme === "light" ? 0.62 : 0.5,
+            })
           );
           planetsGroup.add(orbitLine);
           const isEarth = pl.name === "Terra";
-          const size = Math.max(0.09, planetDrawRadius(pl.diameterKm) / 55);
+          const size = bodyRadius3d(pl.diameterKm);
           const mesh = isEarth ? earth : new THREE.Mesh(
             new THREE.SphereGeometry(size, 20, 20),
             new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.65 })
@@ -264,12 +273,12 @@ export function Radar3D({
             planetsGroup.add(ring);
           }
           const label = makeLabel(planetName(pl, lang));
-          // Largura proporcional ao raio: rotulo interno nao engole a
-          // Terra nem os vizinhos; externo nao estoura a borda.
-          const labelWidth = Math.min(0.85, Math.max(0.48, radius * 0.42));
-          label.scale.set(labelWidth, labelWidth * 0.275, 1);
+          // Mesmo tamanho legível para todos, ancorado logo acima do
+          // corpo (center 0.5,0); o escalonamento por índice só evita
+          // colisão entre vizinhos, sem deslocar do planeta.
+          label.scale.set(1.18, 0.295, 1);
           planetsGroup.add(label);
-          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.3 + (index % 4) * 0.3, isEarth });
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.08 + (index % 3) * 0.24, isEarth });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -289,12 +298,15 @@ export function Radar3D({
           return geo;
         });
         const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x9a8a7a, roughness: 0.95, flatShading: true });
-        const hazardMaterial = new THREE.MeshStandardMaterial({ color: 0xa87a72, roughness: 0.95, flatShading: true, emissive: 0x4a0f18, emissiveIntensity: 0.7 });
-        const orbitMaterial = new THREE.LineBasicMaterial({ color: theme === "light" ? 0x0369a1 : 0x7dd3fc, transparent: true, opacity: theme === "light" ? 0.55 : 0.35 });
-        const hazardOrbitMaterial = new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: theme === "light" ? 0.65 : 0.45 });
+        const hazardMaterial = new THREE.MeshStandardMaterial({ color: 0x9c6b5a, roughness: 0.95, flatShading: true, emissive: 0x2a0a0e, emissiveIntensity: 0.35 });
+        const orbitMaterial = new THREE.LineBasicMaterial({ color: theme === "light" ? 0x0369a1 : 0x7dd3fc, transparent: true, opacity: theme === "light" ? 0.75 : 0.55 });
+        const hazardOrbitMaterial = new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: theme === "light" ? 0.8 : 0.6 });
 
+        const hitGeometry = new THREE.SphereGeometry(0.085, 10, 10);
+        const hitMaterial = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false });
         type Body = {
           mesh: InstanceType<typeof THREE.Mesh>;
+          hit: InstanceType<typeof THREE.Mesh>;
           trajectory: InstanceType<typeof THREE.Line>;
           flyby: Flyby;
           approachMs: number;
@@ -312,7 +324,7 @@ export function Radar3D({
           while (group.children.length) {
             const child = group.children.pop() as InstanceType<typeof THREE.Mesh>;
             group.remove(child);
-            if ((child as any).geometry && !rockGeometries.includes((child as any).geometry)) {
+            if ((child as any).geometry && (child as any).geometry !== hitGeometry && !rockGeometries.includes((child as any).geometry)) {
               (child as any).geometry.dispose();
             }
           }
@@ -326,20 +338,28 @@ export function Radar3D({
               ]),
               item.hazardous ? hazardOrbitMaterial : orbitMaterial
             );
+            // Só o selecionado desenha trajetória: dezenas de linhas
+            // junto à Terra cobriam os planetas internos.
+            trajectory.visible = stateRef.current.selectedId === item.id;
             group.add(trajectory);
-            const diameterM = ((item.diameterMinKm + item.diameterMaxKm) / 2) * 1000;
-            const baseScale = 0.045 + Math.min(0.085, Math.log10(Math.max(diameterM, 5)) * 0.032);
+            const diameterKm = (item.diameterMinKm + item.diameterMaxKm) / 2;
+            const baseScale = asteroidRadius3d(diameterKm);
             const mesh = new THREE.Mesh(
               rockGeometries[Math.floor(hashSeed(item.id + ":rock") * rockGeometries.length)],
               item.hazardous ? hazardMaterial : rockMaterial
             );
             const selected = stateRef.current.selectedId === item.id;
-            mesh.scale.setScalar(baseScale * (selected ? 1.8 : 1));
+            mesh.scale.setScalar(baseScale * (selected ? ASTEROID_SELECTED_SCALE : 1));
             mesh.rotation.set(hashSeed(item.id) * 3, hashSeed(item.id + "y") * 3, 0);
             mesh.userData.item = item;
             group.add(mesh);
-            pickables.push(mesh);
-            bodies.push({ mesh, trajectory, flyby, approachMs: item.approachAt.getTime(), spin: 0.2 + hashSeed(item.id + ":spin") * 0.8, baseScale });
+            // Alvo de clique invisível: a rocha é pequena na escala
+            // honesta, o toque não precisa ser.
+            const hit = new THREE.Mesh(hitGeometry, hitMaterial);
+            hit.userData.item = item;
+            group.add(hit);
+            pickables.push(hit);
+            bodies.push({ mesh, hit, trajectory, flyby, approachMs: item.approachAt.getTime(), spin: 0.2 + hashSeed(item.id + ":spin") * 0.8, baseScale });
           });
         };
         buildPoints();
@@ -368,8 +388,8 @@ export function Radar3D({
         });
 
         const resize = () => {
-          const width = Math.max(240, Math.min(host!.clientWidth || 400, 520));
-          const height = Math.min(width, 480);
+          const width = Math.max(240, Math.min(host!.clientWidth || 400, 640));
+          const height = Math.min(width, 560);
           renderer.setSize(width, height, false);
           renderer.domElement.style.width = "100%";
           renderer.domElement.style.maxWidth = "100%";
@@ -421,7 +441,7 @@ export function Radar3D({
             const x = Math.cos(a) * body.radius;
             const z = Math.sin(a) * body.radius;
             body.object.position.set(x, 0, z);
-            body.label.position.set(x * 0.94, body.labelLift, z * 0.94);
+            body.label.position.set(x, body.labelLift, z);
             if (body.ring) body.ring.position.set(x, 0, z);
             if (body.isEarth) earthPos = { x, y: 0, z };
             if (!reduced && !body.isEarth) body.object.rotation.y += 0.004;
@@ -431,8 +451,9 @@ export function Radar3D({
             const dtDays = (simMs - body.approachMs) / 86400000;
             const p = flybyPosition(body.flyby, dtDays);
             body.mesh.position.set(earthPos.x + p.x, p.y, earthPos.z + p.z);
-            const before = flybyPosition(body.flyby, dtDays - 1.2);
-            const after = flybyPosition(body.flyby, dtDays + 1.2);
+            body.hit.position.copy(body.mesh.position);
+            const before = flybyPosition(body.flyby, dtDays - 0.9);
+            const after = flybyPosition(body.flyby, dtDays + 0.9);
             const positions = body.trajectory.geometry.attributes.position;
             positions.setXYZ(0, earthPos.x + before.x, before.y, earthPos.z + before.z);
             positions.setXYZ(1, earthPos.x + after.x, after.y, earthPos.z + after.z);
@@ -511,14 +532,14 @@ export function Radar3D({
     );
   }
   return (
-    <div style={{ width: "100%", maxWidth: 520, minWidth: 0 }}>
+    <div style={{ width: "100%", maxWidth: 640, minWidth: 0 }}>
       <div
         ref={hostRef}
-        style={{ width: "100%", maxWidth: 520, minWidth: 0, overflow: "hidden", cursor: "grab", touchAction: "pan-y" }}
+        style={{ width: "100%", maxWidth: 640, minWidth: 0, overflow: "hidden", cursor: "grab", touchAction: "pan-y", borderRadius: 16 }}
       />
       <div
         data-pointer-surface="time-controls"
-        style={{ display: "flex", alignItems: "center", gap: 10, padding: "6px 2px 0", flexWrap: "wrap" }}
+        style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", marginTop: 8, flexWrap: "wrap", background: "var(--panel-soft)", border: "1px solid var(--border)", borderRadius: 14 }}
       >
         <button
           type="button"
@@ -541,7 +562,7 @@ export function Radar3D({
           onChange={(e) => { setPlaying(false); setDay(Number(e.target.value)); }}
           style={{ flex: "1 1 140px", minWidth: 0, accentColor: "#38bdf8" }}
         />
-        <span style={{ fontSize: 12.5, color: "var(--text-body)", whiteSpace: "nowrap" }}>
+        <span style={{ fontSize: 13, fontWeight: 700, color: "var(--text-title)", whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>
           {formatDateTime(simDate, lang)}
         </span>
         <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-body)", cursor: "pointer" }}>

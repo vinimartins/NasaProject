@@ -30,7 +30,7 @@ export const GlobalStyle = createGlobalStyle`
     --badge-ok-text: #c9f7dc; --badge-ok-bg: rgba(74, 222, 128, 0.15);
     --title-grad: linear-gradient(92deg, #ffffff 20%, #bfefff 58%, var(--accent-2));
     --svg-label: #dbe7ff; --svg-label-stroke: #040612;
-    --orbit-line: rgba(148, 184, 255, 0.5);
+    --orbit-line: rgba(148, 184, 255, 0.68);
   }
 
   :root[data-theme="light"] {
@@ -61,7 +61,7 @@ export const GlobalStyle = createGlobalStyle`
     --badge-ok-text: #065f46; --badge-ok-bg: rgba(5, 150, 105, 0.12);
     --title-grad: linear-gradient(92deg, #0b1533 20%, #0369a1 58%, var(--accent-2));
     --svg-label: #1e3a8a; --svg-label-stroke: #ffffff;
-    --orbit-line: rgba(30, 64, 175, 0.55);
+    --orbit-line: rgba(30, 64, 175, 0.78);
   }
   :root[data-theme="light"] .stellar-bg { opacity: 0.1; }
   :root[data-theme="light"] body {
