@@ -30,10 +30,14 @@ const unit = (v: Vec3): Vec3 => {
   return { x: v.x / length, y: v.y / length, z: v.z / length };
 };
 
-/** Afastamento esquemático: log da distância real em distâncias lunares. */
+/**
+ * Afastamento esquemático: log da distância real em distâncias
+ * lunares, contido junto à Terra para o aglomerado de asteroides não
+ * cobrir os planetas internos vizinhos.
+ */
 export function flybyOffset(lunarDistance: number): number {
   const clamped = Math.min(200, Math.max(1, lunarDistance));
-  return 0.14 + 0.5 * (Math.log10(clamped) / Math.log10(200));
+  return 0.1 + 0.34 * (Math.log10(clamped) / Math.log10(200));
 }
 
 export function flybyFor(id: string, lunarDistance: number): Flyby {
@@ -58,8 +62,8 @@ export function flybyFor(id: string, lunarDistance: number): Flyby {
  * asteroide se afasta (trajetória aberta, nunca volta em órbita).
  */
 export function flybyPosition(flyby: Flyby, dtDays: number): Vec3 {
-  const spread = flyby.offset * (1 + 0.22 * Math.abs(dtDays));
-  const along = dtDays * 0.16;
+  const spread = flyby.offset * (1 + 0.18 * Math.abs(dtDays));
+  const along = dtDays * 0.11;
   return {
     x: flyby.direction.x * spread + flyby.drift.x * along,
     y: flyby.direction.y * spread + flyby.drift.y * along,

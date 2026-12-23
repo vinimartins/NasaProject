@@ -12,6 +12,7 @@ export interface Planet {
 
 export const AU_KM = 149_597_870.7;
 export const EARTH_DIAMETER_KM = 12_742;
+export const SUN_DIAMETER_KM = 1_392_700;
 
 /** Dados orbitais médios (NASA Planetary Fact Sheet). */
 export const PLANETS: Planet[] = [
@@ -26,19 +27,50 @@ export const PLANETS: Planet[] = [
 ];
 
 /**
- * Raio no desenho em escala logarítmica da distância real: em escala
- * linear Netuno (30 UA) empurraria os planetas internos para dentro
- * do Sol. O rótulo de cada órbita mostra a distância real em UA.
+ * Raio da órbita em escala logarítmica da distância real ao Sol: em
+ * escala linear Netuno (30 UA) empurraria os planetas internos para
+ * dentro do Sol. O expoente < 1 abre espaço entre os internos (antes
+ * Mercúrio–Marte viravam um aglomerado) sem inverter a ordem; o
+ * rótulo de cada órbita mostra a distância real em UA.
  */
 export function planetOrbitRadius(au: number): number {
   const min = Math.log10(PLANETS[0].au);
   const max = Math.log10(PLANETS[PLANETS.length - 1].au);
-  return 34 + ((Math.log10(au) - min) / (max - min)) * 148;
+  const fraction = (Math.log10(au) - min) / (max - min);
+  return 40 + Math.pow(fraction, 0.9) * 153;
 }
 
-/** Tamanho no desenho proporcional ao log do diâmetro real (exagerado). */
+/**
+ * Raio desenhado de um corpo (Sol ou planeta) em escala logarítmica
+ * do diâmetro real, ancorada na Terra: preserva a ordem real
+ * Sol > Júpiter > Saturno > Urano > Netuno > Terra > Vênus > Marte >
+ * Mercúrio de forma legível. Em escala linear o Sol (109 Terras)
+ * engoliria o desenho e Mercúrio sumiria.
+ */
+export function bodyDrawRadius(diameterKm: number): number {
+  return 4.6 + 4.2 * Math.log10(diameterKm / EARTH_DIAMETER_KM);
+}
+
 export function planetDrawRadius(diameterKm: number): number {
-  return 3 + Math.log10(diameterKm / PLANETS[0].diameterKm) * 7.5;
+  return bodyDrawRadius(diameterKm);
+}
+
+/** Mesmo raio log, em unidades do mundo 3D (órbita ÷ 46). */
+export function bodyRadius3d(diameterKm: number): number {
+  return bodyDrawRadius(diameterKm) / 38;
+}
+
+export const ASTEROID_MAX_RADIUS_3D = 0.05;
+export const ASTEROID_SELECTED_SCALE = 1.35;
+
+/**
+ * Raio 3D do asteroide: log do diâmetro real, exagerado para ser
+ * visível, mas com teto abaixo de Mercúrio — nem selecionado um
+ * asteroide pode parecer maior que um planeta.
+ */
+export function asteroidRadius3d(diameterKm: number): number {
+  const meters = Math.max(diameterKm * 1000, 5);
+  return Math.min(ASTEROID_MAX_RADIUS_3D, 0.02 + 0.01 * Math.log10(meters));
 }
 
 export function diameterVsEarth(planet: Planet): number {

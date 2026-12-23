@@ -28,7 +28,7 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
 `;
 export const HeroGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
   gap: 1.1rem;
   align-items: start;
   @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
@@ -48,15 +48,15 @@ export const RadarWrap = styled(Panel)`
     background: radial-gradient(closest-side, rgba(56, 189, 248, 0.22), transparent);
     pointer-events: none;
   }
-  svg, canvas { width: min(100%, 480px); max-width: 100%; height: auto; position: relative; display: block; }
+  svg, canvas { width: min(100%, 600px); max-width: 100%; height: auto; position: relative; display: block; }
   circle.point-hit { cursor: pointer; outline: none; }
   .svg-label {
     fill: var(--svg-label); stroke: var(--svg-label-stroke);
     stroke-width: 3.5; paint-order: stroke; font-weight: 700;
   }
-  .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 3 6; }
+  .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 4 5; stroke-width: 1.6; }
   circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
-  .radar-stage { position: relative; width: min(100%, 520px); }
+  .radar-stage { position: relative; width: min(100%, 640px); }
   .closest-callout {
     min-height: 44px; margin: 0.5rem 0 0.25rem; padding: 0.55rem 1rem;
     border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
@@ -72,7 +72,7 @@ export const RadarWrap = styled(Panel)`
   .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
   .planet-detail {
     position: relative; display: grid; gap: 0.3rem; text-align: left;
-    width: min(100%, 480px); margin: 0.6rem 0; padding: 0.9rem 1rem;
+    width: min(100%, 600px); margin: 0.6rem 0; padding: 0.9rem 1rem;
     background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 1rem;
     color: var(--text-body); font-size: 0.9rem; line-height: 1.5;
   }

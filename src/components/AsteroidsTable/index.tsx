@@ -18,7 +18,7 @@ import {
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
 import {
-  PLANETS, Planet, diameterVsEarth, distanceMillionKm,
+  PLANETS, Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
   planetAngle, planetDrawRadius, planetLabelPosition, planetName, planetOrbitRadius,
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
@@ -153,6 +153,10 @@ export function AsteroidsTable() {
       minimumFractionDigits: digits, maximumFractionDigits: digits,
     });
   const fmtInt = (n: number) => Math.round(n).toLocaleString(lang === "en" ? "en-US" : "pt-BR");
+  const auLabel = (value?: string) => {
+    const n = Number(value);
+    return value && Number.isFinite(n) ? fmt(n, 3) : "—";
+  };
   const lunarLabel = (item: Approach) =>
     `${fmt(item.distanceKm / LUNAR_DISTANCE_KM)}× ${t("moon")}`;
   const radarPoints = useMemo(() => layoutRadar(filtered, now), [filtered, now]);
@@ -241,8 +245,8 @@ export function AsteroidsTable() {
           )}
           {view === "planets" ? (
             <svg viewBox="-24 -24 448 448" role="img" aria-label={t("planetsAria")}>
-              <circle cx="200" cy="200" r="16" fill="#fbbf24" />
-              <text className="svg-label" x="200" y="234" textAnchor="middle" fontSize="13">{t("sun")}</text>
+              <circle cx="200" cy="200" r={bodyDrawRadius(SUN_DIAMETER_KM)} fill="#fbbf24" />
+              <text className="svg-label" x="200" y={200 + bodyDrawRadius(SUN_DIAMETER_KM) + 16} textAnchor="middle" fontSize="13">{t("sun")}</text>
               {PLANETS.map((pl) => {
                 const orbitR = planetOrbitRadius(pl.au);
                 const angle = planetAngle(pl, now);
@@ -261,7 +265,7 @@ export function AsteroidsTable() {
                       <tspan x={label.x} dy="14" fontSize="10.5">{fmt(pl.au, pl.au < 10 ? 2 : 1)} UA</tspan>
                     </text>
                     {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#c9a86a" strokeWidth="2" opacity="0.9" />}
-                    <circle cx={x} cy={y} r={Math.max(r, 5)} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5" />
+                    <circle cx={x} cy={y} r={r} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5" />
                     <circle className="point-hit" cx={x} cy={y} r="26" fill="transparent" role="button" tabIndex={0}
                       aria-label={`${planetName(pl, lang)}, ${fmt(pl.au, 3)} ${t("auFromSun")}, ${t("diameterKm")} ${fmtInt(pl.diameterKm)} km`}
                       onClick={() => setPlanet(pl)}
@@ -355,7 +359,7 @@ export function AsteroidsTable() {
           <div className="legend">
             <span><i style={{ background: "#38bdf8" }} />{t("legendSafe")}</span>
             <span><i className="diamond" style={{ background: "#f43f5e" }} />{t("legendHazard")}</span>
-            <span>{t("angleDay")}</span>
+            <span>{radar3d ? t("legend3d") : t("angleDay")}</span>
           </div>
           )}
         </RadarWrap>
@@ -493,7 +497,7 @@ export function AsteroidsTable() {
             {!orbital && <div><dt>{t("orbit")}</dt><dd>{t("loading")}</dd></div>}
             {orbital?.orbitClass && <div><dt>{t("orbitClass")}</dt><dd>{orbital.orbitClass}</dd></div>}
             {orbital?.periodDays && <div><dt>{t("orbitalPeriod")}</dt><dd>{fmtInt(Number(orbital.periodDays))} {t("days")}</dd></div>}
-            {(orbital?.perihelionAu || orbital?.aphelionAu) && <div><dt>{t("perihelionAphelion")}</dt><dd>{orbital.perihelionAu || "—"} · {orbital.aphelionAu || "—"} UA</dd></div>}
+            {(orbital?.perihelionAu || orbital?.aphelionAu) && <div><dt>{t("perihelionAphelion")}</dt><dd>{auLabel(orbital.perihelionAu)} · {auLabel(orbital.aphelionAu)} UA</dd></div>}
             {orbital?.observations != null && <div><dt>{t("observations")}</dt><dd>{orbital.observations}</dd></div>}
             {orbital && !orbital.orbitClass && !orbital.periodDays && <div><dt>{t("orbit")}</dt><dd>{t("notCatalogued")}</dd></div>}
           </dl>
