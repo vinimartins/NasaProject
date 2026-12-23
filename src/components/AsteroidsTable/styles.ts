@@ -26,11 +26,15 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   }
   .panel-sub { color: var(--text-muted); font-size: 0.88rem; line-height: 1.55; margin-top: 0.35rem; }
 `;
-export const HeroGrid = styled.div`
+export const HeroGrid = styled.div<{ $full?: boolean }>`
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
+  /* Escala em toda a largura (ordem da Beatriz): painel lateral desce
+     para baixo da cena em vez de comprimi-la a ~60%. */
+  grid-template-columns: ${({ $full }) => ($full ? "minmax(0, 1fr)" : "minmax(0, 1.45fr) minmax(300px, 0.75fr)")};
   gap: clamp(0.9rem, 1.6vw, 1.6rem);
-  @media (min-width: 1500px) { grid-template-columns: minmax(0, 1.8fr) minmax(340px, 0.7fr); }
+  @media (min-width: 1500px) {
+    grid-template-columns: ${({ $full }) => ($full ? "minmax(0, 1fr)" : "minmax(0, 1.8fr) minmax(340px, 0.7fr)")};
+  }
   align-items: start;
   @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
 `;
@@ -58,6 +62,9 @@ export const RadarWrap = styled(Panel)`
   .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 4 5; stroke-width: 1.6; }
   circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
   .radar-stage { position: relative; width: 100%; min-width: 0; }
+  /* Cena em escala ocupa a largura do painel; altura limitada à
+     viewport para não virar um quadrado de 1600px em telas grandes. */
+  svg.planets-svg { width: 100%; height: auto; margin: 0 auto; }
   .closest-callout {
     min-height: 44px; margin: 0.5rem 0 0.25rem; padding: 0.55rem 1rem;
     border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
