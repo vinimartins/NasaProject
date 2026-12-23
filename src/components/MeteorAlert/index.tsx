@@ -3,37 +3,68 @@ import styled, { keyframes } from "styled-components";
 import { usePrefs } from "../../preferences";
 
 /**
- * Simulação fictícia de meteoro perigoso em página inteira: overlay
- * com sinal ALERTA pulsante, meteoro atravessando em direção à Terra
- * e impacto simulado. Claramente rotulado como simulação (nenhum
- * dado real), leve (transform/opacity), fecha com botão/Esc/clique
- * no fundo e respeita prefers-reduced-motion (sem voo nem pulso).
+ * Simulação fictícia de meteoro perigoso em página inteira.
+ * Cena SVG procedural (sem assets externos, leve): Terra com oceanos,
+ * continentes, nuvens, terminador e atmosfera; meteoro rochoso
+ * irregular com crateras, facetas, textura, rastro de plasma e
+ * faíscas; impacto com flash, onda de choque e ejeção. Claramente
+ * rotulado como simulação, fecha com botão/Esc/clique no fundo e
+ * respeita prefers-reduced-motion (cena estática, sem pulso).
  */
 const pulse = keyframes`
   0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: .72; transform: scale(1.045); }
+  50% { opacity: .78; transform: scale(1.035); }
 `;
 const vignette = keyframes`
-  0%, 100% { opacity: .55; }
-  50% { opacity: .95; }
+  0%, 100% { opacity: .45; }
+  50% { opacity: .9; }
 `;
 const flight = keyframes`
-  0% { transform: translate(-12vw, -8vh) rotate(24deg) scale(.55); opacity: 0; }
-  8% { opacity: 1; }
-  78% { transform: translate(68vw, 58vh) rotate(24deg) scale(1.15); opacity: 1; }
-  88%, 100% { transform: translate(76vw, 66vh) rotate(24deg) scale(1.3); opacity: 0; }
+  0% { transform: translate(-260px, 40px) rotate(27deg) scale(.42); opacity: 0; }
+  7% { opacity: 1; }
+  72% { transform: translate(1010px, 452px) rotate(27deg) scale(1.08); opacity: 1; }
+  80% { transform: translate(1092px, 492px) rotate(27deg) scale(1.18); opacity: 0; }
+  100% { transform: translate(1092px, 492px) rotate(27deg) scale(1.18); opacity: 0; }
+`;
+const tumble = keyframes`
+  from { transform: rotate(0deg); }
+  to { transform: rotate(52deg); }
+`;
+const flicker = keyframes`
+  0%, 100% { opacity: .82; }
+  45% { opacity: 1; }
+  70% { opacity: .66; }
+`;
+const sparkFly = keyframes`
+  0% { transform: translate(0, 0); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(-190px, 26px); opacity: 0; }
+`;
+const flash = keyframes`
+  0%, 73% { transform: scale(.15); opacity: 0; }
+  79% { opacity: 1; }
+  88%, 100% { transform: scale(2.5); opacity: 0; }
 `;
 const shock = keyframes`
-  0%, 76% { transform: scale(.2); opacity: 0; }
-  84% { opacity: .95; }
-  100% { transform: scale(2.6); opacity: 0; }
+  0%, 74% { transform: scale(.12); opacity: 0; }
+  80% { opacity: .95; }
+  100% { transform: scale(2.9); opacity: 0; }
+`;
+const ejecta = keyframes`
+  0%, 74% { transform: translate(0, 0) scale(.4); opacity: 0; }
+  80% { opacity: 1; }
+  100% { transform: translate(-150px, -120px) scale(1.15); opacity: 0; }
 `;
 const shake = keyframes`
-  0%, 78%, 100% { transform: translate(0, 0); }
-  82% { transform: translate(6px, -4px); }
-  86% { transform: translate(-6px, 4px); }
-  90% { transform: translate(4px, 2px); }
-  94% { transform: translate(-3px, -2px); }
+  0%, 76%, 100% { transform: translate(0, 0); }
+  80% { transform: translate(7px, -5px); }
+  84% { transform: translate(-7px, 5px); }
+  88% { transform: translate(4px, 3px); }
+  92% { transform: translate(-3px, -2px); }
+`;
+const cloudDrift = keyframes`
+  from { transform: translateX(-14px); }
+  to { transform: translateX(18px); }
 `;
 
 const Overlay = styled.div`
@@ -41,100 +72,71 @@ const Overlay = styled.div`
   inset: 0;
   z-index: 90;
   overflow: hidden;
-  background: radial-gradient(ellipse at 78% 72%, rgba(127, 29, 29, .38), rgba(3, 5, 18, .9) 62%);
+  background: #01030d;
   color: #fff;
-  animation: ${shake} 5.2s ease-in-out both;
-  &::before {
-    content: "";
+  .scene {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    animation: ${shake} 6s ease-in-out both;
+  }
+  .vignette {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse at center, transparent 52%, rgba(220, 38, 38, .5) 100%);
+    background: radial-gradient(ellipse at center, transparent 50%, rgba(220, 38, 38, .52) 100%);
     animation: ${vignette} 1.1s ease-in-out infinite;
   }
   .banner {
     position: absolute;
-    top: clamp(.8rem, 4vh, 2.2rem);
+    top: clamp(.7rem, 3.5vh, 2rem);
     left: 50%;
     transform: translateX(-50%);
     text-align: center;
-    width: min(92vw, 760px);
+    width: min(94vw, 780px);
+    padding: .55rem 1rem .7rem;
+    border-radius: 18px;
+    background: rgba(30, 2, 2, .55);
+    border: 1px solid rgba(248, 113, 113, .55);
+    backdrop-filter: blur(3px);
   }
   .alert {
     display: inline-block;
-    font-size: clamp(2.4rem, 9vw, 5.2rem);
+    font-size: clamp(2.2rem, 8vw, 4.6rem);
+    line-height: 1;
     font-weight: 900;
     letter-spacing: .14em;
     color: #fecaca;
-    text-shadow: 0 0 24px rgba(239, 68, 68, .95), 0 2px 0 #7f1d1d;
+    text-shadow: 0 0 26px rgba(239, 68, 68, .95), 0 2px 0 #7f1d1d;
     animation: ${pulse} 1.1s ease-in-out infinite;
   }
   .simulation {
     display: block;
-    margin-top: .35rem;
+    margin-top: .3rem;
     font-weight: 800;
     letter-spacing: .3em;
-    font-size: clamp(.72rem, 2.4vw, .95rem);
+    font-size: clamp(.7rem, 2.3vw, .95rem);
     color: #fde68a;
   }
-  .meteor {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: clamp(90px, 16vw, 190px);
-    height: 26px;
-    border-radius: 999px;
-    background: linear-gradient(90deg, transparent, rgba(251, 146, 60, .25) 45%, #f97316 82%, #fff7ed);
-    filter: drop-shadow(0 0 18px rgba(249, 115, 22, .9));
-    animation: ${flight} 5.2s cubic-bezier(.55, .06, .68, .19) both;
-  }
-  .meteor::after {
-    content: "";
-    position: absolute;
-    right: -14px;
-    top: 50%;
-    width: 42px;
-    height: 42px;
-    transform: translateY(-50%);
-    border-radius: 46% 54% 58% 42%;
-    background: radial-gradient(circle at 35% 30%, #fed7aa, #ea580c 55%, #7c2d12);
-    box-shadow: 0 0 34px rgba(249, 115, 22, 1);
-  }
-  .earth {
-    position: absolute;
-    right: 6vw;
-    bottom: 7vh;
-    width: clamp(110px, 20vw, 210px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background:
-      radial-gradient(circle at 32% 30%, rgba(255,255,255,.75), transparent 34%),
-      radial-gradient(circle at 62% 58%, #22c55e 0 16%, transparent 17%),
-      radial-gradient(circle at 38% 68%, #16a34a 0 13%, transparent 14%),
-      radial-gradient(circle at 45% 40%, #38bdf8, #1d4ed8 68%, #172554);
-    box-shadow: 0 0 54px rgba(56, 189, 248, .75), inset -22px -16px 44px rgba(0,0,0,.55);
-  }
-  .shock {
-    position: absolute;
-    right: calc(6vw + clamp(24px, 4vw, 48px));
-    bottom: calc(7vh + clamp(24px, 4vw, 48px));
-    width: clamp(70px, 13vw, 140px);
-    aspect-ratio: 1;
-    border: 4px solid rgba(254, 202, 202, .95);
-    border-radius: 50%;
-    animation: ${shock} 5.2s ease-out both;
-  }
+  .meteor-flight { animation: ${flight} 6s cubic-bezier(.5, .05, .7, .25) both; }
+  .rock { animation: ${tumble} 6s linear both; transform-origin: 0 0; }
+  .plasma { animation: ${flicker} .32s ease-in-out infinite; }
+  .spark { animation: ${sparkFly} 1.15s linear infinite; }
+  .flash { transform-origin: 1092px 492px; animation: ${flash} 6s ease-out both; }
+  .shock { transform-origin: 1092px 492px; animation: ${shock} 6s ease-out both; }
+  .ejecta { animation: ${ejecta} 6s ease-out both; }
+  .clouds { animation: ${cloudDrift} 6s ease-in-out both; }
   .caption {
     position: absolute;
-    left: 50%;
-    bottom: clamp(1rem, 5vh, 2.6rem);
-    transform: translateX(-50%);
-    width: min(92vw, 640px);
-    text-align: center;
-    font-size: clamp(.92rem, 2.6vw, 1.08rem);
+    left: clamp(.8rem, 4vw, 3rem);
+    bottom: clamp(.9rem, 4.5vh, 2.4rem);
+    width: min(88vw, 520px);
+    text-align: left;
+    font-size: clamp(.92rem, 2.5vw, 1.06rem);
     line-height: 1.55;
     color: #fee2e2;
-    text-shadow: 0 1px 8px rgba(0,0,0,.8);
+    text-shadow: 0 1px 10px rgba(0,0,0,.9);
   }
   .caption strong { display: block; color: #fff; margin-bottom: .3rem; }
   .close {
@@ -144,22 +146,45 @@ const Overlay = styled.div`
     min-height: 48px;
     padding: .6rem 1.1rem;
     border-radius: 999px;
-    border: 1px solid rgba(254, 202, 202, .8);
-    background: rgba(69, 10, 10, .82);
+    border: 1px solid rgba(254, 202, 202, .85);
+    background: rgba(69, 10, 10, .85);
     color: #fff;
     font-weight: 800;
     cursor: pointer;
   }
   @media (prefers-reduced-motion: reduce) {
-    animation: none;
-    &::before, .alert, .shock { animation: none; }
-    .meteor {
+    .scene, .vignette, .alert, .rock, .plasma, .spark, .flash,
+    .shock, .ejecta, .clouds { animation: none; }
+    .flash, .shock, .ejecta { opacity: 0; }
+    .meteor-flight {
       animation: none;
-      transform: translate(38vw, 30vh) rotate(24deg);
+      transform: translate(620px, 300px) rotate(27deg) scale(.9);
       opacity: 1;
     }
   }
 `;
+
+/** Estrelas determinísticas (mesma cena a cada abertura, sem Math.random). */
+const STARS = Array.from({ length: 170 }, (_, i) => {
+  const x = (i * 613 + 97) % 1600;
+  const y = (i * 389 + 53) % 900;
+  const r = ((i * 7) % 10) / 6 + 0.5;
+  const o = 0.25 + ((i * 13) % 70) / 100;
+  return { x, y, r, o };
+});
+
+/** Faíscas do rastro: posição/atraso determinísticos atrás da rocha. */
+const SPARKS = Array.from({ length: 30 }, (_, i) => ({
+  x: -70 - ((i * 47) % 330),
+  y: ((i * 31) % 64) - 32,
+  r: 1.6 + ((i * 3) % 5),
+  delay: (i % 10) * 0.11,
+  warm: i % 3 !== 0,
+}));
+
+/** Contorno irregular da rocha (não é um círculo). */
+const ROCK_PATH =
+  "M-72,-18 L-52,-52 L-16,-68 L26,-60 L58,-38 L74,-4 L62,34 L34,62 L-6,72 L-44,54 L-68,22 Z";
 
 export function MeteorAlert({ onClose }: { onClose: () => void }) {
   const { t } = usePrefs();
@@ -179,13 +204,162 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
       aria-label={`${t("meteorAlert")} — ${t("meteorSimulation")}`}
       onClick={onClose}
     >
+      <svg
+        className="scene"
+        viewBox="0 0 1600 900"
+        preserveAspectRatio="xMidYMid slice"
+        aria-hidden="true"
+      >
+        <defs>
+          <radialGradient id="ma-space" cx="72%" cy="62%" r="85%">
+            <stop offset="0%" stopColor="#12224d" />
+            <stop offset="42%" stopColor="#060b24" />
+            <stop offset="100%" stopColor="#01030d" />
+          </radialGradient>
+          <radialGradient id="ma-earth-glow" cx="50%" cy="50%" r="50%">
+            <stop offset="62%" stopColor="#38bdf8" stopOpacity="0" />
+            <stop offset="82%" stopColor="#38bdf8" stopOpacity=".28" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id="ma-ocean" cx="34%" cy="28%" r="82%">
+            <stop offset="0%" stopColor="#7dd3fc" />
+            <stop offset="34%" stopColor="#1d7fd6" />
+            <stop offset="68%" stopColor="#0b3f8f" />
+            <stop offset="100%" stopColor="#041b47" />
+          </radialGradient>
+          <linearGradient id="ma-land" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stopColor="#86c06c" />
+            <stop offset="55%" stopColor="#3e7d46" />
+            <stop offset="100%" stopColor="#8a7a45" />
+          </linearGradient>
+          <radialGradient id="ma-terminator" cx="30%" cy="26%" r="86%">
+            <stop offset="52%" stopColor="#000" stopOpacity="0" />
+            <stop offset="82%" stopColor="#000" stopOpacity=".38" />
+            <stop offset="100%" stopColor="#000" stopOpacity=".78" />
+          </radialGradient>
+          <radialGradient id="ma-rock" cx="32%" cy="26%" r="88%">
+            <stop offset="0%" stopColor="#b8a58e" />
+            <stop offset="38%" stopColor="#6f5b49" />
+            <stop offset="72%" stopColor="#3d2f26" />
+            <stop offset="100%" stopColor="#17100c" />
+          </radialGradient>
+          <linearGradient id="ma-plasma" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor="#f97316" stopOpacity="0" />
+            <stop offset="55%" stopColor="#ea580c" stopOpacity=".38" />
+            <stop offset="84%" stopColor="#fbbf24" stopOpacity=".85" />
+            <stop offset="100%" stopColor="#fff7ed" />
+          </linearGradient>
+          <radialGradient id="ma-flash" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="34%" stopColor="#fde68a" />
+            <stop offset="68%" stopColor="#f97316" stopOpacity=".75" />
+            <stop offset="100%" stopColor="#dc2626" stopOpacity="0" />
+          </radialGradient>
+          <filter id="ma-soft" x="-40%" y="-40%" width="180%" height="180%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+          <filter id="ma-softer" x="-60%" y="-60%" width="220%" height="220%">
+            <feGaussianBlur stdDeviation="16" />
+          </filter>
+          <filter id="ma-rock-texture">
+            <feTurbulence type="fractalNoise" baseFrequency=".11" numOctaves="4" seed="7" />
+            <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .9 .9 .9 0 -.55" />
+            <feComposite operator="in" in2="SourceGraphic" />
+          </filter>
+          <clipPath id="ma-earth-clip">
+            <circle cx="1245" cy="650" r="238" />
+          </clipPath>
+          <clipPath id="ma-rock-clip">
+            <path d={ROCK_PATH} />
+          </clipPath>
+        </defs>
+
+        <rect width="1600" height="900" fill="url(#ma-space)" />
+        {STARS.map((s, i) => (
+          <circle key={i} cx={s.x} cy={s.y} r={s.r} fill="#e0f2fe" opacity={s.o} />
+        ))}
+
+        {/* Terra procedural: atmosfera, oceanos, continentes, nuvens */}
+        <circle cx="1245" cy="650" r="330" fill="url(#ma-earth-glow)" />
+        <circle cx="1245" cy="650" r="238" fill="url(#ma-ocean)" />
+        <g clipPath="url(#ma-earth-clip)">
+          <path fill="url(#ma-land)" opacity=".95" d="M1052,520 q58,-72 138,-58 q64,10 52,58 q-8,40 -54,44 q-16,34 -58,30 q-62,-6 -78,-74 Z" />
+          <path fill="url(#ma-land)" opacity=".9" d="M1128,648 q52,-18 82,22 q26,42 -6,92 q-26,44 -62,30 q-38,-16 -34,-70 q2,-48 20,-74 Z" />
+          <path fill="url(#ma-land)" opacity=".92" d="M1308,500 q88,-44 150,10 q52,46 18,96 q-30,42 -92,34 q-66,-8 -88,-56 q-16,-52 12,-84 Z" />
+          <path fill="url(#ma-land)" opacity=".85" d="M1362,700 q70,-26 112,22 q34,42 -8,78 q-44,34 -96,6 q-44,-28 -36,-66 q4,-28 28,-40 Z" />
+          <path fill="#d9c98f" opacity=".5" d="M1170,470 q44,-20 76,4 q-30,22 -76,-4 Z M1330,612 q52,-14 84,14 q-44,20 -84,-14 Z" />
+          <ellipse cx="1245" cy="428" rx="150" ry="34" fill="#f8fafc" opacity=".9" filter="url(#ma-soft)" />
+          <g className="clouds" fill="#ffffff" opacity=".72" filter="url(#ma-soft)">
+            <path d="M1040,560 q90,-34 190,-8 q-70,30 -190,8 Z" />
+            <path d="M1180,700 q120,-40 230,-6 q-96,36 -230,6 Z" />
+            <path d="M1085,640 q70,-24 140,-4 q-58,24 -140,4 Z" />
+            <path d="M1300,540 q86,-26 160,-2 q-66,26 -160,2 Z" />
+          </g>
+          <circle cx="1245" cy="650" r="238" fill="url(#ma-terminator)" />
+        </g>
+        <circle cx="1245" cy="650" r="240" fill="none" stroke="#7dd3fc" strokeWidth="3" opacity=".75" />
+        <circle cx="1245" cy="650" r="252" fill="none" stroke="#38bdf8" strokeWidth="10" opacity=".22" filter="url(#ma-soft)" />
+
+        {/* Meteoro: rastro de plasma, faíscas e rocha com crateras */}
+        <g className="meteor-flight">
+          <g className="plasma">
+            <path d="M-560,0 L-58,-34 Q-18,0 -58,38 Z" fill="url(#ma-plasma)" opacity=".55" filter="url(#ma-softer)" />
+            <path d="M-470,0 L-52,-20 Q-14,0 -52,24 Z" fill="url(#ma-plasma)" opacity=".8" filter="url(#ma-soft)" />
+            <path d="M-360,0 L-46,-10 Q-10,0 -46,13 Z" fill="#fff7ed" opacity=".9" filter="url(#ma-soft)" />
+          </g>
+          {SPARKS.map((s, i) => (
+            <circle
+              key={i}
+              className="spark"
+              cx={s.x}
+              cy={s.y}
+              r={s.r}
+              fill={s.warm ? "#fbbf24" : "#fff7ed"}
+              style={{ animationDelay: `${s.delay}s` }}
+            />
+          ))}
+          <circle cx="-6" cy="0" r="96" fill="#f97316" opacity=".34" filter="url(#ma-softer)" />
+          <g className="rock">
+            <path d={ROCK_PATH} fill="url(#ma-rock)" stroke="#0c0705" strokeWidth="3" />
+            <g clipPath="url(#ma-rock-clip)">
+              <path d="M-72,-18 L-16,-68 L8,-6 L-30,34 L-68,22 Z" fill="#ffffff" opacity=".13" />
+              <path d="M26,-60 L74,-4 L34,62 L8,-6 Z" fill="#000000" opacity=".28" />
+              <path d="M-30,34 L8,-6 L34,62 L-6,72 L-44,54 Z" fill="#000000" opacity=".18" />
+              <rect x="-80" y="-80" width="160" height="160" fill="#000" filter="url(#ma-rock-texture)" opacity=".5" />
+              <g fill="#241812" stroke="#9a7d63" strokeWidth="2">
+                <ellipse cx="-26" cy="-26" rx="17" ry="12" transform="rotate(-18 -26 -26)" />
+                <ellipse cx="28" cy="8" rx="21" ry="15" transform="rotate(14 28 8)" />
+                <ellipse cx="-8" cy="38" rx="13" ry="9" />
+                <ellipse cx="40" cy="-34" rx="10" ry="7" />
+                <ellipse cx="-46" cy="18" rx="9" ry="6" />
+              </g>
+              <g stroke="#ffb347" strokeWidth="3" strokeLinecap="round" opacity=".9">
+                <path d="M58,-30 L34,-8 L46,14" fill="none" />
+                <path d="M62,26 L38,34 L24,54" fill="none" />
+                <path d="M18,-58 L22,-34" fill="none" />
+              </g>
+            </g>
+            <path d="M58,-38 L74,-4 L62,34" fill="none" stroke="#fdba74" strokeWidth="7" strokeLinecap="round" opacity=".95" filter="url(#ma-soft)" />
+          </g>
+        </g>
+
+        {/* Impacto simulado na atmosfera */}
+        <g className="ejecta" fill="#fbbf24">
+          <circle cx="1092" cy="492" r="7" />
+          <circle cx="1064" cy="470" r="5" />
+          <circle cx="1118" cy="462" r="4" />
+          <circle cx="1080" cy="520" r="5" />
+          <circle cx="1042" cy="500" r="3.5" />
+        </g>
+        <circle className="flash" cx="1092" cy="492" r="120" fill="url(#ma-flash)" />
+        <circle className="shock" cx="1092" cy="492" r="92" fill="none" stroke="#fecaca" strokeWidth="5" opacity=".9" />
+        <circle className="shock" cx="1092" cy="492" r="62" fill="none" stroke="#fdba74" strokeWidth="3" opacity=".8" />
+      </svg>
+      <div className="vignette" aria-hidden="true" />
       <div className="banner" aria-hidden="true">
         <span className="alert">⚠ {t("meteorAlert")} ⚠</span>
         <span className="simulation">{t("meteorSimulation")}</span>
       </div>
-      <div className="meteor" aria-hidden="true" />
-      <div className="earth" aria-hidden="true" />
-      <div className="shock" aria-hidden="true" />
       <p className="caption">
         <strong>{t("meteorImpact")} · {t("meteorSimulation")}</strong>
         {t("meteorText")}

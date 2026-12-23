@@ -24,6 +24,7 @@ import {
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
 import { MeteorAlert } from "../MeteorAlert";
+import { BodyImage } from "../BodyImage";
 import { usePrefs } from "../../preferences";
 import { withFeaturedApproach } from "../FeaturedPassage";
 import {
@@ -282,7 +283,7 @@ export function AsteroidsTable() {
           {/* 3D fica montado (oculto) ao trocar para escala/2D: o
               tempo simulado não reinicia ao voltar. */}
           <div hidden={view !== "asteroids" || !radar3d} style={{ width: "100%", minWidth: 0 }}>
-            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} watch={watch} />
+            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onSelectPlanet={setPlanet} onFallback={() => setRadar3d(false)} watch={watch} />
           </div>
           {view === "asteroids" && !radar3d && (
           <svg viewBox="-24 -24 448 448" role="img" aria-label={t("radarAria")}>
@@ -348,12 +349,13 @@ export function AsteroidsTable() {
           </svg>
           )}
           </div>
-          {view === "planets" && planet && (
+          {planet && (
             <div className="planet-detail" aria-live="polite">
               <strong>{planetName(planet, lang)}</strong>
               <span>{t("distanceSun")}: {fmt(planet.au, 3)} UA · {fmt(distanceMillionKm(planet))} {t("millionKm")}</span>
               <span>{t("diameterLabel")}: {fmtInt(planet.diameterKm)} km · {fmt(diameterVsEarth(planet), 2)}{t("timesEarth")}</span>
               <span>{t("fullOrbit")}: {fmtInt(planet.periodDays)} {t("days")} ({fmt(planet.periodDays / 365.25, 2)} {t("years")})</span>
+              <BodyImage kind="planet" nameEn={planet.nameEn} displayName={planetName(planet, lang)} color={planet.color} />
             </div>
           )}
           {view === "planets" ? (
@@ -521,6 +523,7 @@ export function AsteroidsTable() {
             {orbital?.observations != null && <div><dt>{t("observations")}</dt><dd>{orbital.observations}</dd></div>}
             {orbital && !orbital.orbitClass && !orbital.periodDays && <div><dt>{t("orbit")}</dt><dd>{t("notCatalogued")}</dd></div>}
           </dl>
+          <BodyImage kind="asteroid" nameEn={selected.name} displayName={selected.name} />
           <p>{t("watchNote")}</p>
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginTop: "0.75rem" }}>
             <Button onClick={() => watchApproach(selected)} aria-label={`${t("watch")}: ${selected.name}`}>
