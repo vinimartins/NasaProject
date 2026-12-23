@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import styled, { keyframes } from "styled-components";
 import { usePrefs } from "../../preferences";
 
@@ -188,6 +188,7 @@ const ROCK_PATH =
 
 export function MeteorAlert({ onClose }: { onClose: () => void }) {
   const { t } = usePrefs();
+  const [run, setRun] = useState(0);
   const closeRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -205,9 +206,10 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
       onClick={onClose}
     >
       <svg
+        key={run}
         className="scene"
         viewBox="0 0 1600 900"
-        preserveAspectRatio="xMidYMid slice"
+        preserveAspectRatio="xMidYMid meet"
         aria-hidden="true"
       >
         <defs>
@@ -360,6 +362,17 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
         <strong>{t("meteorImpact")} · {t("meteorSimulation")}</strong>
         {t("meteorText")}
       </p>
+      <button
+        type="button"
+        className="close"
+        style={{ right: "auto", left: "1rem" }}
+        onClick={(event) => {
+          event.stopPropagation();
+          setRun((r) => r + 1);
+        }}
+      >
+        {t("replayMeteor")}
+      </button>
       <button
         ref={closeRef}
         type="button"

@@ -23,6 +23,7 @@ import {
   orbitVisible, planetDrawRadius, planetLabelPositions, planetName, planetOrbitRadius, planetPosition, planetVisible, visiblePlanets, SCALE_CENTER, SCALE_X,
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
+import { panelNeedsScroll } from "../Radar3D/camera";
 import { MeteorAlert } from "../MeteorAlert";
 import { BodyImage } from "../BodyImage";
 import { usePrefs } from "../../preferences";
@@ -156,6 +157,12 @@ export function AsteroidsTable() {
     () => nextApproaches(withFeaturedApproach(items), now, 5),
     [items, now]
   );
+  // Com filtro ativo, detalhe/selecao/proximas seguem o filtro:
+  // filtro com 0 resultados nao mostra detalhe de fora dele.
+  const filtersActive = Boolean(search || day || hazardOnly || favoritesOnly || maxLunar > 0);
+  const selectedVisible = selected && (!filtersActive || filtered.some((i) => i.id === selected.id)) ? selected : null;
+  const visibleNextFive = filtersActive ? filtered.slice(0, 5) : nextFive;
+  const favoritesThisWeek = favorites.filter((id) => upcoming.some((i) => i.id === id)).length;
   const next = upcoming[0];
   const closest = [...upcoming].sort((a, b) => a.distanceKm - b.distanceKm)[0];
   const closestFiltered = [...filtered].sort((a, b) => a.distanceKm - b.distanceKm)[0];
@@ -207,8 +214,12 @@ export function AsteroidsTable() {
   }
   function selectPlanet(pl: Planet) {
     setPlanet(pl);
+    // Sem salto: só rola se o painel nasceu fora da tela (mobile).
     window.setTimeout(() => {
-      document.getElementById("planeta-detalhe")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      const panel = document.getElementById("planeta-detalhe");
+      if (panel && panelNeedsScroll(panel.getBoundingClientRect(), window.innerHeight)) {
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
     }, 60);
   }
   function toggleFavorite(id: string) {
@@ -322,7 +333,7 @@ export function AsteroidsTable() {
                     <line x1={x} y1={y} x2={label.x} y2={label.y} stroke="var(--accent)" strokeWidth="1.2" opacity="0.65" />
                     <text className="svg-label" textAnchor="middle" x={label.x} y={label.y - 2}>
                       <tspan x={label.x} fontSize="11.5">{planetName(pl, lang)}</tspan>
-                      <tspan x={label.x} dy="13" fontSize="9.5">{fmt(pl.au, pl.au < 10 ? 2 : 1)} UA</tspan>
+                      <tspan x={label.x} dy="13" fontSize="9.5">{fmt(pl.au, pl.au < 10 ? 2 : 1)} {t("auUnit")}</tspan>
                     </text>
                     {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#c9a86a" strokeWidth="2" opacity="0.9" />}
                     <circle cx={x} cy={y} r={r} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5" />
@@ -330,7 +341,7 @@ export function AsteroidsTable() {
                       aria-label={`${planetName(pl, lang)}, ${fmt(pl.au, 3)} ${t("auFromSun")}, ${t("diameterKm")} ${fmtInt(pl.diameterKm)} km`}
                       onClick={() => selectPlanet(pl)}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); selectPlanet(pl); } }}>
-                      <title>{`${planetName(pl, lang)} · ${fmt(pl.au, 2)} UA`}</title>
+                      <title>{`${planetName(pl, lang)} · ${fmt(pl.au, 2)} ${t("auUnit")}`}</title>
                     </circle>
                   </g>
                 );
@@ -412,7 +423,7 @@ export function AsteroidsTable() {
                 <strong>{planetName(planet, lang)}</strong>
                 <Button aria-label={t("close")} onClick={() => setPlanet(null)}>✕</Button>
               </div>
-              <span>{t("distanceSun")}: {fmt(planet.au, 3)} UA · {fmt(distanceMillionKm(planet))} {t("millionKm")}</span>
+              <span>{t("distanceSun")}: {fmt(planet.au, 3)} {t("auUnit")} · {fmt(distanceMillionKm(planet))} {t("millionKm")}</span>
               <span>{t("diameterLabel")}: {fmtInt(planet.diameterKm)} km · {fmt(diameterVsEarth(planet), 2)}{t("timesEarth")}</span>
               <span>{t("fullOrbit")}: {fmtInt(planet.periodDays)} {t("days")} ({fmt(planet.periodDays / 365.25, 2)} {t("years")})</span>
               <BodyImage kind="planet" nameEn={planet.nameEn} displayName={planetName(planet, lang)} color={planet.color} />
@@ -476,23 +487,23 @@ export function AsteroidsTable() {
         </NextPanel>
       </HeroGrid>
 
-      {selected && (
-        <SelectionSheet role="dialog" aria-label={`${t("selected")}: ${selected.name}`}>
+      {selectedVisible && (
+        <SelectionSheet role="dialog" aria-label={`${t("selected")}: ${selectedVisible.name}`}>
           <div>
-            <strong>{selected.name}</strong>
-            <span>{formatDateTime(selected.approachAt, lang)} · {lunarLabel(selected)}{selected.hazardous ? ` · ${t("hazardShort")}` : ""}</span>
+            <strong>{selectedVisible.name}</strong>
+            <span>{formatDateTime(selectedVisible.approachAt, lang)} · {lunarLabel(selectedVisible)}{selectedVisible.hazardous ? ` · ${t("hazardShort")}` : ""}</span>
           </div>
           <Button onClick={() => document.getElementById("detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("details")}</Button>
           <Button aria-label={t("closeSelection")} onClick={() => setSelected(null)}>✕</Button>
         </SelectionSheet>
       )}
 
-      {nextFive.length > 0 && (
+      {visibleNextFive.length > 0 && (
         <NextFive aria-label={t("nextFive")}>
           <h2>{t("nextFive")}</h2>
           <p className="next-five-hint">{t("nextFiveHint")}</p>
           <div className="next-five-strip">
-            {nextFive.map((item) => (
+            {visibleNextFive.map((item) => (
               <article
                 key={item.id}
                 className={`next-five-item${selected?.id === item.id ? " selected" : ""}`}
@@ -539,7 +550,7 @@ export function AsteroidsTable() {
         </label>
         <Button active={hazardOnly} aria-pressed={hazardOnly} onClick={() => setHazardOnly(!hazardOnly)}>{t("hazardOnly")}</Button>
         <Button active={favoritesOnly} aria-pressed={favoritesOnly} onClick={() => setFavoritesOnly(!favoritesOnly)}>
-          ★ {t("favorites")} ({favorites.length})
+          ★ {t("favorites")} ({favoritesThisWeek})
         </Button>
         {hasActiveFilters && <Button onClick={clearFilters}>{t("clearFilters")}</Button>}
         <p className="filter-summary" role="status">
@@ -548,9 +559,9 @@ export function AsteroidsTable() {
         </p>
         <div className="chips-row">
           <Chips aria-label={t("filterByDay")}>
-            <Button active={!day} onClick={() => setDay("")}>{t("allDays")}</Button>
+            <Button active={!day} aria-pressed={!day} onClick={() => setDay("")}>{t("allDays")}</Button>
             {days.map(([key, count]) => (
-              <Button key={key} active={day === key} onClick={() => setDay(key)}>
+              <Button key={key} active={day === key} aria-pressed={day === key} onClick={() => setDay(key)}>
                 {key.slice(8)}/{key.slice(5, 7)} · {count}
               </Button>
             ))}
@@ -562,34 +573,34 @@ export function AsteroidsTable() {
         </div>
       </Controls>
 
-      {selected && (
+      {selectedVisible && (
         <Detail id="detalhes" aria-live="polite">
           <CardTop>
             <div>
               <p className="panel-kicker">{t("detailKicker")}</p>
-              <h2>{selected.name}</h2>
+              <h2>{selectedVisible.name}</h2>
             </div>
             <Button onClick={() => setSelected(null)}>{t("close")}</Button>
           </CardTop>
           <dl className="detail-grid">
-            <div><dt>{t("passage")}</dt><dd>{formatDateTime(selected.approachAt, lang)}<br />{t("saoPaulo")}</dd></div>
-            <div><dt>{t("distance")}</dt><dd>{lunarLabel(selected)}<br /><small>{fmtInt(selected.distanceKm)} km</small></dd></div>
-            <div><dt>{t("estimatedSize")}</dt><dd>{fmtInt(selected.diameterMinKm * 1000)}–{fmtInt(selected.diameterMaxKm * 1000)} m<br /><small>{sizeComparison(selected.diameterMaxKm, lang)}</small></dd></div>
-            <div><dt>{t("velocity")}</dt><dd>{fmtInt(selected.velocityKmh)} km/h<br /><small>{velocityComparison(selected.velocityKmh, lang)}</small></dd></div>
+            <div><dt>{t("passage")}</dt><dd>{formatDateTime(selectedVisible.approachAt, lang)}<br />{t("saoPaulo")}</dd></div>
+            <div><dt>{t("distance")}</dt><dd>{lunarLabel(selectedVisible)}<br /><small>{fmtInt(selectedVisible.distanceKm)} km</small></dd></div>
+            <div><dt>{t("estimatedSize")}</dt><dd>{fmtInt(selectedVisible.diameterMinKm * 1000)}–{fmtInt(selectedVisible.diameterMaxKm * 1000)} m<br /><small>{sizeComparison(selectedVisible.diameterMaxKm, lang)}</small></dd></div>
+            <div><dt>{t("velocity")}</dt><dd>{fmtInt(selectedVisible.velocityKmh)} km/h<br /><small>{velocityComparison(selectedVisible.velocityKmh, lang)}</small></dd></div>
             {!orbital && <div><dt>{t("orbit")}</dt><dd>{t("loading")}</dd></div>}
             {orbital?.orbitClass && <div><dt>{t("orbitClass")}</dt><dd>{orbital.orbitClass}</dd></div>}
             {orbital?.periodDays && <div><dt>{t("orbitalPeriod")}</dt><dd>{fmtInt(Number(orbital.periodDays))} {t("days")}</dd></div>}
-            {(orbital?.perihelionAu || orbital?.aphelionAu) && <div><dt>{t("perihelionAphelion")}</dt><dd>{auLabel(orbital.perihelionAu)} · {auLabel(orbital.aphelionAu)} UA</dd></div>}
+            {(orbital?.perihelionAu || orbital?.aphelionAu) && <div><dt>{t("perihelionAphelion")}</dt><dd>{auLabel(orbital.perihelionAu)} · {auLabel(orbital.aphelionAu)} {t("auUnit")}</dd></div>}
             {orbital?.observations != null && <div><dt>{t("observations")}</dt><dd>{orbital.observations}</dd></div>}
             {orbital && !orbital.orbitClass && !orbital.periodDays && <div><dt>{t("orbit")}</dt><dd>{t("notCatalogued")}</dd></div>}
           </dl>
-          <BodyImage kind="asteroid" nameEn={selected.name} displayName={selected.name} />
+          <BodyImage kind="asteroid" nameEn={selectedVisible.name} displayName={selectedVisible.name} />
           <p>{t("watchNote")}</p>
           <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginTop: "0.75rem" }}>
-            <Button onClick={() => watchApproach(selected)} aria-label={`${t("watch")}: ${selected.name}`}>
+            <Button onClick={() => watchApproach(selectedVisible)} aria-label={`${t("watch")}: ${selectedVisible.name}`}>
               {t("watch")}
             </Button>
-            <a href={selected.jplUrl} target="_blank" rel="noreferrer">{t("fullOrbitJpl")}</a>
+            <a href={selectedVisible.jplUrl} target="_blank" rel="noreferrer">{t("fullOrbitJpl")}</a>
           </div>
         </Detail>
       )}
@@ -618,7 +629,7 @@ export function AsteroidsTable() {
                 <button type="button" aria-expanded={!minimized.includes(item.id)}
                   aria-label={`${minimized.includes(item.id) ? t("expand") : t("minimize")}: ${item.name}`}
                   onClick={() => setMinimized((cur) => cur.includes(item.id) ? cur.filter((id) => id !== item.id) : [...cur, item.id])}
-                  style={{ border: "1px solid var(--border)", background: "transparent", color: "var(--text-body)", borderRadius: 999, width: 32, height: 32, cursor: "pointer", fontWeight: 800 }}>
+                  style={{ border: "1px solid var(--border)", background: "transparent", color: "var(--text-body)", borderRadius: 999, width: 44, height: 44, cursor: "pointer", fontWeight: 800 }}>
                   {minimized.includes(item.id) ? "+" : "−"}
                 </button>
                 <FavoriteButton

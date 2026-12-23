@@ -126,8 +126,11 @@ export const NextPanel = styled(Panel)`
   .next-when { color: var(--text-body); margin-top: 0.4rem; line-height: 1.55; }
   .countdown {
     font-family: Poppins, Inter, sans-serif;
-    font-size: clamp(1.75rem, 8vw, 3.2rem);
+    font-size: clamp(1.6rem, 7vw, 3rem);
     white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
     font-weight: 700;
     letter-spacing: -0.03em;
     line-height: 1.05;
