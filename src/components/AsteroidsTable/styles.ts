@@ -366,3 +366,25 @@ export const SelectionSheet = styled.div.attrs({ "data-pointer-surface": "card" 
   button { min-height: 44px; flex: 0 0 auto; }
   @media (max-width: 560px) { bottom: 0; width: 100vw; border-radius: 1.1rem 1.1rem 0 0; }
 `;
+
+export const NextFive = styled(Panel)`
+  h2 { font-size: 1.2rem; }
+  .next-five-hint { color: var(--text-muted); font-size: 0.88rem; line-height: 1.55; margin-top: 0.3rem; }
+  .next-five-strip {
+    display: flex; gap: 0.75rem; margin-top: 0.9rem;
+    overflow-x: auto; padding-bottom: 0.35rem;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    scrollbar-width: thin; max-width: 100%;
+  }
+  .next-five-item {
+    flex: 1 1 190px; min-width: min(190px, 78vw);
+    display: flex; flex-direction: column; gap: 0.3rem;
+    background: var(--panel-soft); border: 1px solid var(--border);
+    border-radius: 1rem; padding: 0.9rem;
+  }
+  .next-five-item.selected { border-color: var(--accent); }
+  .next-five-item strong { color: var(--text-title); overflow-wrap: anywhere; }
+  .next-five-item .when { color: var(--text-muted); font-size: 0.85rem; }
+  .next-five-item .lunar { color: var(--text-body); font-size: 0.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .next-five-item button { margin-top: auto; min-height: 44px; width: 100%; }
+`;

@@ -9,6 +9,7 @@ import {
   formatDateTime,
   groupByDay,
   layoutRadar,
+  nextApproaches,
   radarRadius,
   sizeComparison,
   toCsv,
@@ -20,7 +21,7 @@ import {
   PLANETS, Planet, diameterVsEarth, distanceMillionKm,
   planetAngle, planetDrawRadius, planetOrbitRadius,
 } from "../../domain/planets";
-import { Radar3D } from "../Radar3D";
+import { Radar3D, WatchRequest } from "../Radar3D";
 import { usePrefs } from "../../preferences";
 import { withFeaturedApproach } from "../FeaturedPassage";
 import {
@@ -40,6 +41,7 @@ import {
   NextPanel,
   ResultsHead,
   Message,
+  NextFive,
   RadarWrap,
   Stats,
   SelectionSheet,
@@ -77,6 +79,7 @@ export function AsteroidsTable() {
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [sort, setSort] = useState("date");
   const [selected, setSelected] = useState<Approach | null>(null);
+  const [watch, setWatch] = useState<WatchRequest | null>(null);
   const [hovered, setHovered] = useState<Approach | null>(null);
   const [view, setView] = useState<"asteroids" | "planets">("asteroids");
   const [planet, setPlanet] = useState<Planet | null>(null);
@@ -136,6 +139,10 @@ export function AsteroidsTable() {
     );
   }, [upcoming, search, day, hazardOnly, favoritesOnly, favorites, sort]);
 
+  const nextFive = useMemo(
+    () => nextApproaches(withFeaturedApproach(items), now, 5),
+    [items, now]
+  );
   const next = upcoming[0];
   const closest = [...upcoming].sort((a, b) => a.distanceKm - b.distanceKm)[0];
   const closestFiltered = [...filtered].sort((a, b) => a.distanceKm - b.distanceKm)[0];
@@ -151,6 +158,15 @@ export function AsteroidsTable() {
     setHazardOnly(false);
     setFavoritesOnly(false);
     setSort("date");
+  }
+  /** Assistir: garante o objeto visível no radar 3D e anima o tempo da passagem. */
+  function watchApproach(item: Approach) {
+    clearFilters();
+    setView("asteroids");
+    setRadar3d(true);
+    setSelected(item);
+    setWatch({ item, nonce: Date.now() });
+    document.getElementById("radar")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
   function toggleFavorite(id: string) {
     setFavorites((current) =>
@@ -187,7 +203,7 @@ export function AsteroidsTable() {
   return (
     <Container>
       <HeroGrid>
-        <RadarWrap aria-label="Radar semanal de aproximações">
+        <RadarWrap id="radar" aria-label="Radar semanal de aproximações">
           <p className="panel-kicker">{view === "planets" ? "Sistema solar em escala" : "Radar da semana"}</p>
           <h2>{view === "planets" ? t("planetsTitle") : t("whoPasses")}</h2>
           <p className="panel-sub">
@@ -247,7 +263,7 @@ export function AsteroidsTable() {
               })}
             </svg>
           ) : radar3d ? (
-            <Radar3D points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} />
+            <Radar3D points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} watch={watch} />
           ) : (
           <svg viewBox="-24 -24 448 448" role="img" aria-label="Radar 2D de aproximações">
             {RADAR_RINGS.map((lunar) => {
@@ -376,6 +392,33 @@ export function AsteroidsTable() {
         </NextPanel>
       </HeroGrid>
 
+      {nextFive.length > 0 && (
+        <NextFive aria-label={t("nextFive")}>
+          <h2>{t("nextFive")}</h2>
+          <p className="next-five-hint">{t("nextFiveHint")}</p>
+          <div className="next-five-strip">
+            {nextFive.map((item) => (
+              <article
+                key={item.id}
+                className={`next-five-item${selected?.id === item.id ? " selected" : ""}`}
+              >
+                <strong>{item.name}</strong>
+                <span className="when">{formatDateTime(item.approachAt)} · São Paulo</span>
+                <span className="lunar">
+                  {lunarLabel(item)} · {Math.round(item.distanceKm).toLocaleString("pt-BR")} km
+                </span>
+                <Button
+                  onClick={() => watchApproach(item)}
+                  aria-label={`${t("watch")}: ${item.name}`}
+                >
+                  {t("watch")}
+                </Button>
+              </article>
+            ))}
+          </div>
+        </NextFive>
+      )}
+
       <Controls>
         <label>
           {t("search")}
@@ -421,7 +464,7 @@ export function AsteroidsTable() {
           </CardTop>
           <dl className="detail-grid">
             <div><dt>Passagem</dt><dd>{formatDateTime(selected.approachAt)}<br />São Paulo</dd></div>
-            <div><dt>Distância</dt><dd>{lunarLabel(selected)}</dd></div>
+            <div><dt>Distância</dt><dd>{lunarLabel(selected)}<br /><small>{Math.round(selected.distanceKm).toLocaleString("pt-BR")} km</small></dd></div>
             <div><dt>Tamanho estimado</dt><dd>{(selected.diameterMinKm * 1000).toFixed(0)}–{(selected.diameterMaxKm * 1000).toFixed(0)} m<br /><small>{sizeComparison(selected.diameterMaxKm)}</small></dd></div>
             <div><dt>{t("velocity")}</dt><dd>{Math.round(selected.velocityKmh).toLocaleString("pt-BR")} km/h<br /><small>{velocityComparison(selected.velocityKmh)}</small></dd></div>
             {!orbital && <div><dt>Órbita</dt><dd>Carregando…</dd></div>}
@@ -431,7 +474,13 @@ export function AsteroidsTable() {
             {orbital?.observations != null && <div><dt>Observações</dt><dd>{orbital.observations}</dd></div>}
             {orbital && !orbital.orbitClass && !orbital.periodDays && <div><dt>Órbita</dt><dd>Ainda não catalogada</dd></div>}
           </dl>
-          <a href={selected.jplUrl} target="_blank" rel="noreferrer">Ver órbita completa no NASA/JPL ↗</a>
+          <p>{t("watchNote")}</p>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap", alignItems: "center", marginTop: "0.75rem" }}>
+            <Button onClick={() => watchApproach(selected)} aria-label={`${t("watch")}: ${selected.name}`}>
+              {t("watch")}
+            </Button>
+            <a href={selected.jplUrl} target="_blank" rel="noreferrer">Ver órbita completa no NASA/JPL ↗</a>
+          </div>
         </Detail>
       )}
 

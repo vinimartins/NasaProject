@@ -32,8 +32,10 @@ import {
   RADAR_RINGS,
   distanceMeterPercent,
   layoutRadar,
+  nextApproaches,
   radarRadius,
   upcomingApproaches,
+  watchWindow,
 } from "./asteroids";
 
 function approach(id: string, hoursFromNow: number, lunar: number): Approach {
@@ -78,4 +80,34 @@ test("medidor de distância é monotônico na escala log", () => {
   expect(distanceMeterPercent(1)).toBe(0);
   expect(distanceMeterPercent(20)).toBeGreaterThan(distanceMeterPercent(5));
   expect(distanceMeterPercent(200)).toBe(100);
+});
+
+test("próximas 5 aproximações em ordem, sem passadas nem além da janela", () => {
+  const now = Date.now();
+  const items = [
+    approach("passada", -1, 20),
+    ...[50, 10, 30, 20, 40, 60, 70].map((h, i) => approach(`f${i}`, h, 20)),
+    approach("longe", 24 * 8, 20),
+  ];
+  const next = nextApproaches(items, now);
+  expect(next).toHaveLength(5);
+  expect(next.map((i) => i.id)).toEqual(["f1", "f3", "f2", "f4", "f0"]);
+  expect(nextApproaches(items, now, 0)).toEqual([]);
+});
+
+test("janela de assistir centra ±12h na passagem, limitada à semana", () => {
+  const start = Date.now();
+  const mid = approach("meio", 72, 20);
+  mid.approachAt = new Date(start + 72 * 3600000);
+  expect(watchWindow(mid, start)).toEqual({ approachDay: 3, startDay: 2.5, endDay: 3.5 });
+
+  const early = approach("cedo", 2, 20);
+  early.approachAt = new Date(start + 2 * 3600000);
+  const wEarly = watchWindow(early, start);
+  expect(wEarly.startDay).toBe(0);
+  expect(wEarly.endDay).toBeCloseTo(2 / 24 + 0.5);
+
+  const late = approach("tarde", 24 * 7, 20);
+  late.approachAt = new Date(start + 24 * 7 * 3600000);
+  expect(watchWindow(late, start)).toEqual({ approachDay: 7, startDay: 6.5, endDay: 7 });
 });
