@@ -56,6 +56,49 @@ export function planetAngle(planet: Planet, nowMs: number): number {
   return ((longitude % 360) * Math.PI) / 180 - Math.PI / 2;
 }
 
+/**
+ * Ângulo (graus) do rótulo de cada órbita nas vistas SVG. Ângulo fixo
+ * por índice empilhava rótulos internos (Mercúrio×Vênus) e cortava os
+ * externos na borda; estes foram escolhidos para caixas de rótulo sem
+ * colisão entre si, com o Sol/Terra e com os rótulos de anel/data do
+ * radar 2D (provado em planets.test.ts).
+ */
+const LABEL_ANGLES: Record<"scale" | "radar", Record<string, number>> = {
+  scale: {
+    "Mercúrio": -135, "Vênus": 40, "Terra": 165, "Marte": -30,
+    "Júpiter": 95, "Saturno": -140, "Urano": 10, "Netuno": -65,
+  },
+  radar: {
+    "Mercúrio": 180, "Vênus": 65, "Marte": -35,
+    "Júpiter": 130, "Saturno": -125, "Urano": 35, "Netuno": -15,
+  },
+};
+
+/** Caixa reservada ao rótulo (largura × altura em unidades do viewBox). */
+export const PLANET_LABEL_BOX = {
+  scale: { width: 84, height: 34 },
+  radar: { width: 68, height: 24 },
+} as const;
+
+/**
+ * Posição do rótulo da órbita no SVG 400×400 (viewBox -24 -24 448 448),
+ * clampada para a caixa inteira caber no viewBox — nunca cortada.
+ */
+export function planetLabelPosition(
+  planet: Planet,
+  view: "scale" | "radar"
+): { x: number; y: number } {
+  const angle = ((LABEL_ANGLES[view][planet.name] ?? -90) * Math.PI) / 180;
+  const orbitR = planetOrbitRadius(planet.au);
+  const box = PLANET_LABEL_BOX[view];
+  const clamp = (value: number, half: number) =>
+    Math.min(424 - half - 2, Math.max(-24 + half + 2, value));
+  return {
+    x: clamp(200 + Math.cos(angle) * orbitR, box.width / 2),
+    y: clamp(200 + Math.sin(angle) * orbitR, box.height / 2),
+  };
+}
+
 /** Nome do planeta no idioma da UI (domínio guarda PT e EN). */
 export function planetName(planet: Planet, lang: "pt" | "en"): string {
   return lang === "en" ? planet.nameEn : planet.name;

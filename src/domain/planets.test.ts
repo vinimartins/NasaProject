@@ -1,9 +1,11 @@
 import {
   PLANETS,
+  PLANET_LABEL_BOX,
   diameterVsEarth,
   distanceMillionKm,
   planetAngle,
   planetDrawRadius,
+  planetLabelPosition,
   planetName,
   planetOrbitRadius,
 } from "./planets";
@@ -45,4 +47,34 @@ describe("planetName PT/EN", () => {
     });
     expect(planetName(PLANETS[2], "en")).toBe("Earth");
   });
+});
+
+describe("rótulos dos planetas sem corte nem colisão", () => {
+  it.each(["scale", "radar"] as const)(
+    "vista %s: caixa inteira no viewBox e sem sobreposição",
+    (view) => {
+      const planets = view === "radar"
+        ? PLANETS.filter((p) => p.name !== "Terra")
+        : PLANETS;
+      const box = PLANET_LABEL_BOX[view];
+      const placed = planets.map((p) => ({ name: p.name, ...planetLabelPosition(p, view) }));
+      for (const { name, x, y } of placed) {
+        expect(x - box.width / 2).toBeGreaterThanOrEqual(-24);
+        expect(x + box.width / 2).toBeLessThanOrEqual(424);
+        expect(y - box.height / 2).toBeGreaterThanOrEqual(-24);
+        expect(y + box.height / 2).toBeLessThanOrEqual(424);
+        expect(name.length).toBeGreaterThan(2);
+      }
+      for (let i = 0; i < placed.length; i++) {
+        for (let j = i + 1; j < placed.length; j++) {
+          const overlap =
+            Math.abs(placed[i].x - placed[j].x) < box.width &&
+            Math.abs(placed[i].y - placed[j].y) < box.height;
+          expect(`${placed[i].name}×${placed[j].name}:${overlap}`).toBe(
+            `${placed[i].name}×${placed[j].name}:false`
+          );
+        }
+      }
+    }
+  );
 });

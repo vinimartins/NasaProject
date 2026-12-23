@@ -19,7 +19,7 @@ import {
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
 import {
   PLANETS, Planet, diameterVsEarth, distanceMillionKm,
-  planetAngle, planetDrawRadius, planetName, planetOrbitRadius,
+  planetAngle, planetDrawRadius, planetLabelPosition, planetName, planetOrbitRadius,
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
 import { usePrefs } from "../../preferences";
@@ -207,7 +207,7 @@ export function AsteroidsTable() {
     );
 
   return (
-    <Container hasSelection={Boolean(selected)}>
+    <Container>
       <HeroGrid>
         <RadarWrap id="radar" aria-label={t("radarAria")}>
           <p className="panel-kicker">{view === "planets" ? t("solarScale") : t("radarWeek")}</p>
@@ -243,21 +243,22 @@ export function AsteroidsTable() {
             <svg viewBox="-24 -24 448 448" role="img" aria-label={t("planetsAria")}>
               <circle cx="200" cy="200" r="16" fill="#fbbf24" />
               <text className="svg-label" x="200" y="234" textAnchor="middle" fontSize="13">{t("sun")}</text>
-              {PLANETS.map((pl, index) => {
+              {PLANETS.map((pl) => {
                 const orbitR = planetOrbitRadius(pl.au);
                 const angle = planetAngle(pl, now);
                 const x = 200 + Math.cos(angle) * orbitR;
                 const y = 200 + Math.sin(angle) * orbitR;
                 const r = planetDrawRadius(pl.diameterKm);
                 const isSel = planet?.name === pl.name;
+                const label = planetLabelPosition(pl, "scale");
                 return (
                   <g key={pl.name}>
-                    <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth={isSel ? 2.5 : 1.2} style={isSel ? { stroke: "var(--accent)" } : undefined} />
-                    {/* Rótulo em ângulo próprio por planeta: nada de pilha no topo. */}
-                    <text className="svg-label" fontSize="12.5" textAnchor="middle"
-                      x={200 + Math.cos(-Math.PI / 2 + index * 0.85) * orbitR}
-                      y={200 + Math.sin(-Math.PI / 2 + index * 0.85) * orbitR - 6}>
-                      {planetName(pl, lang)} · {fmt(pl.au, pl.au < 10 ? 2 : 1)} UA
+                    <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth={isSel ? 2.5 : 1.4} style={isSel ? { stroke: "var(--accent)" } : undefined} />
+                    {/* Rótulo em duas linhas, posição do domínio: sem
+                        colisão entre planetas e sem corte na borda. */}
+                    <text className="svg-label" textAnchor="middle" x={label.x} y={label.y - 2}>
+                      <tspan x={label.x} fontSize="12.5">{planetName(pl, lang)}</tspan>
+                      <tspan x={label.x} dy="14" fontSize="10.5">{fmt(pl.au, pl.au < 10 ? 2 : 1)} UA</tspan>
                     </text>
                     {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#c9a86a" strokeWidth="2" opacity="0.9" />}
                     <circle cx={x} cy={y} r={Math.max(r, 5)} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5" />
@@ -276,23 +277,22 @@ export function AsteroidsTable() {
           ) : (
           <svg viewBox="-24 -24 448 448" role="img" aria-label={t("radarAria")}>
             {/* Planetas também no 2D (antes só no 3D): mesma régua log da vista Planetas. */}
-            {PLANETS.filter((pl) => pl.name !== "Terra").map((pl, index) => {
+            {PLANETS.filter((pl) => pl.name !== "Terra").map((pl) => {
               const orbitR = planetOrbitRadius(pl.au);
               const angle = planetAngle(pl, now);
               const x = 200 + Math.cos(angle) * orbitR;
               const y = 200 + Math.sin(angle) * orbitR;
               const r = Math.max(planetDrawRadius(pl.diameterKm), 5.5);
-              const labelAngle = -Math.PI / 2 + index * 0.95;
+              const label = planetLabelPosition(pl, "radar");
               return (
                 <g key={`radar2d-${pl.name}`}>
-                  <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth="1" opacity="0.55" />
+                  <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth="1.3" />
                   {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#c9a86a" strokeWidth="2" opacity="0.9" />}
                   <circle cx={x} cy={y} r={r} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5">
                     <title>{`${planetName(pl, lang)} · ${fmt(pl.au, 2)} UA`}</title>
                   </circle>
                   <text className="svg-label" fontSize="12" textAnchor="middle"
-                    x={200 + Math.cos(labelAngle) * orbitR}
-                    y={200 + Math.sin(labelAngle) * orbitR - 6}>
+                    dominantBaseline="middle" x={label.x} y={label.y}>
                     {planetName(pl, lang)}
                   </text>
                 </g>
@@ -423,6 +423,17 @@ export function AsteroidsTable() {
           </div>
         </NextPanel>
       </HeroGrid>
+
+      {selected && (
+        <SelectionSheet role="dialog" aria-label={`${t("selected")}: ${selected.name}`}>
+          <div>
+            <strong>{selected.name}</strong>
+            <span>{formatDateTime(selected.approachAt, lang)} · {lunarLabel(selected)}{selected.hazardous ? ` · ${t("hazardShort")}` : ""}</span>
+          </div>
+          <Button onClick={() => document.getElementById("detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("details")}</Button>
+          <Button aria-label={t("closeSelection")} onClick={() => setSelected(null)}>✕</Button>
+        </SelectionSheet>
+      )}
 
       {nextFive.length > 0 && (
         <NextFive aria-label={t("nextFive")}>
@@ -588,16 +599,6 @@ export function AsteroidsTable() {
             </Card>
           ))}
         </Cards>
-      )}
-      {selected && (
-        <SelectionSheet role="dialog" aria-label={`${t("selected")}: ${selected.name}`}>
-          <div>
-            <strong>{selected.name}</strong>
-            <span>{formatDateTime(selected.approachAt, lang)} · {lunarLabel(selected)}{selected.hazardous ? ` · ${t("hazardShort")}` : ""}</span>
-          </div>
-          <Button onClick={() => document.getElementById("detalhes")?.scrollIntoView({ behavior: "smooth", block: "start" })}>{t("details")}</Button>
-          <Button aria-label={t("closeSelection")} onClick={() => setSelected(null)}>✕</Button>
-        </SelectionSheet>
       )}
       <Footer>{t("footer")}</Footer>
     </Container>

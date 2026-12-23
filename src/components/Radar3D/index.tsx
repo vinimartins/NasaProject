@@ -196,7 +196,7 @@ export function Radar3D({
           }
           const ring = new THREE.Line(
             new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.LineDashedMaterial({ color: 0x94b8ff, transparent: true, opacity: 0.35, dashSize: 0.09, gapSize: 0.07 })
+            new THREE.LineDashedMaterial({ color: theme === "light" ? 0x1d4ed8 : 0x94b8ff, transparent: true, opacity: theme === "light" ? 0.75 : 0.55, dashSize: 0.09, gapSize: 0.07 })
           );
           ring.computeLineDistances();
           scene.add(ring);
@@ -227,8 +227,8 @@ export function Radar3D({
           g.fillText(text, 160, 46);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
-          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-          sprite.scale.set(1.15, 0.316, 1);
+          const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+          sprite.renderOrder = 10;
           return sprite;
         };
         const planetBodies: { mesh: InstanceType<typeof THREE.Mesh>; label: InstanceType<typeof THREE.Sprite>; ring?: InstanceType<typeof THREE.Mesh>; radius: number; angle: number; periodDays: number; labelLift: number }[] = [];
@@ -241,7 +241,7 @@ export function Radar3D({
           }
           const orbitLine = new THREE.Line(
             new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: 0.18 })
+            new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: theme === "light" ? 0.55 : 0.35 })
           );
           planetsGroup.add(orbitLine);
           const size = Math.max(0.1, planetDrawRadius(pl.diameterKm) / 80);
@@ -260,8 +260,12 @@ export function Radar3D({
             planetsGroup.add(ring);
           }
           const label = makeLabel(planetName(pl, lang));
+          // Largura proporcional ao raio: rotulo interno nao engole a
+          // Terra nem os vizinhos; externo nao estoura a borda.
+          const labelWidth = Math.min(0.85, Math.max(0.48, radius * 0.42));
+          label.scale.set(labelWidth, labelWidth * 0.275, 1);
           planetsGroup.add(label);
-          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.34 + (index % 3) * 0.3 });
+          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.3 + (index % 4) * 0.3 });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -418,7 +422,7 @@ export function Radar3D({
               const x = Math.cos(a) * body.radius;
               const z = Math.sin(a) * body.radius;
               body.mesh.position.set(x, 0, z);
-              body.label.position.set(x * 1.12, body.labelLift, z * 1.12);
+              body.label.position.set(x * 0.94, body.labelLift, z * 0.94);
               if (body.ring) body.ring.position.set(x, 0, z);
               if (!reduced) body.mesh.rotation.y += 0.004;
             }

@@ -50,3 +50,32 @@ describe("Próximas 5 + Assistir à aproximação", () => {
     expect(screen.getByText(/Distância de passagem não é risco de impacto/)).toBeTruthy();
   });
 });
+
+describe("barra de seleção sem sobrepor o radar", () => {
+  it("fica em fluxo após o radar, não fixed no rodapé", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 YV", 2.658, 20)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Mais próxima: 2026 YV/ }));
+    const sheet = screen.getByRole("dialog", { name: /Selecionado: 2026 YV/ });
+    // styled-components injeta a classe; fixed era a causa da sobreposição
+    // do slider/data/Show planets no meio da página.
+    const css = Array.from(document.querySelectorAll("style"))
+      .map((tag) => tag.textContent || "")
+      .join("\n");
+    const sheetClass = Array.from(sheet.classList).find((name) =>
+      css.includes(`.${name}{`)
+    );
+    expect(sheetClass).toBeTruthy();
+    const rule = css.match(new RegExp(`\\.${sheetClass}\\{([^}]*)\\}`))?.[1] || "";
+    expect(rule).not.toContain("position:fixed");
+    // Em fluxo logo após o HeroGrid: antes da faixa Próximas 5 no DOM.
+    const nextFive = screen.getByRole("heading", { name: /Próximas 5 aproximações/ });
+    expect(
+      sheet.compareDocumentPosition(nextFive) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+});
