@@ -1,9 +1,9 @@
 import styled from "styled-components";
 
-export const Container = styled.section`
+export const Container = styled.section<{ hasSelection?: boolean }>`
   display: grid;
   gap: 1.1rem;
-  padding-bottom: 3.5rem;
+  padding-bottom: ${({ hasSelection }) => (hasSelection ? "8.5rem" : "3.5rem")};
 `;
 export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
   min-width: 0;
@@ -369,15 +369,15 @@ export const SelectionSheet = styled.div.attrs({ "data-pointer-surface": "card" 
   background: var(--sheet-bg); border: 1px solid var(--border-strong); color: var(--text-title);
   box-shadow: 0 18px 48px rgba(0,0,0,0.55);
   div { flex: 1; min-width: 0; display: grid; gap: 0.15rem; }
-  strong { overflow-wrap: anywhere; }
-  span { color: var(--text-body); font-size: 0.85rem; }
-  button { min-height: 44px; flex: 0 0 auto; }
+  strong { overflow-wrap: anywhere; color: var(--text-title); font-size: 1rem; }
+  span { color: var(--text-body); font-size: 0.88rem; }
+  button { min-height: 44px; flex: 0 0 auto; white-space: nowrap; color: var(--text-title); background: var(--button-active-bg); border-color: var(--border-strong); }
   @media (max-width: 560px) { bottom: 0; width: 100vw; border-radius: 1.1rem 1.1rem 0 0; }
 `;
 
 export const NextFive = styled(Panel)`
-  h2 { font-size: 1.2rem; }
-  .next-five-hint { color: var(--text-muted); font-size: 0.88rem; line-height: 1.55; margin-top: 0.3rem; }
+  h2 { font-size: 1.2rem; color: var(--text-title); }
+  .next-five-hint { color: var(--text-body); font-size: 0.92rem; line-height: 1.55; margin-top: 0.3rem; }
   .next-five-strip {
     display: flex; gap: 0.75rem; margin-top: 0.9rem;
     overflow-x: auto; padding-bottom: 0.35rem;
@@ -385,14 +385,22 @@ export const NextFive = styled(Panel)`
     scrollbar-width: thin; max-width: 100%;
   }
   .next-five-item {
-    flex: 1 1 190px; min-width: min(190px, 78vw);
+    flex: 1 1 205px; min-width: min(205px, 82vw);
     display: flex; flex-direction: column; gap: 0.3rem;
     background: var(--panel-soft); border: 1px solid var(--border);
     border-radius: 1rem; padding: 0.9rem;
   }
-  .next-five-item.selected { border-color: var(--accent); }
+  .next-five-item.selected {
+    border: 2px solid var(--accent);
+    background: var(--button-active-bg);
+    box-shadow: 0 0 0 3px var(--button-active-bg), var(--shadow);
+  }
   .next-five-item strong { color: var(--text-title); overflow-wrap: anywhere; }
-  .next-five-item .when { color: var(--text-muted); font-size: 0.85rem; }
+  .next-five-item .when { color: var(--text-body); font-size: 0.86rem; }
   .next-five-item .lunar { color: var(--text-body); font-size: 0.9rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .next-five-item button { margin-top: auto; min-height: 44px; width: 100%; }
+  .next-five-item button {
+    margin-top: auto; min-height: 44px; width: 100%;
+    white-space: nowrap; font-size: 0.86rem; padding: 0.55rem 0.6rem;
+    color: var(--text-title); background: var(--button-active-bg); border-color: var(--border-strong);
+  }
 `;

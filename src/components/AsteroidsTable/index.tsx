@@ -207,7 +207,7 @@ export function AsteroidsTable() {
     );
 
   return (
-    <Container>
+    <Container hasSelection={Boolean(selected)}>
       <HeroGrid>
         <RadarWrap id="radar" aria-label={t("radarAria")}>
           <p className="panel-kicker">{view === "planets" ? t("solarScale") : t("radarWeek")}</p>
