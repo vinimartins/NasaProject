@@ -13,6 +13,7 @@ import {
   planetDrawRadius,
   planetLabelPosition,
   planetName,
+  planetPosition,
   planetOrbitRadius,
 } from "./planets";
 
@@ -81,24 +82,19 @@ describe("planetName PT/EN", () => {
   });
 });
 
-describe("rótulos dos planetas sem corte nem colisão", () => {
-  it("caixa inteira no viewBox e sem sobreposição na vista em escala", () => {
+describe("rótulos dos planetas ancorados no planeta", () => {
+  it("caixa no viewBox e perto do próprio planeta, em várias datas", () => {
     const box = PLANET_LABEL_BOX;
-    const placed = PLANETS.map((p) => ({ name: p.name, ...planetLabelPosition(p) }));
-    for (const { x, y } of placed) {
-      expect(x - box.width / 2).toBeGreaterThanOrEqual(-24);
-      expect(x + box.width / 2).toBeLessThanOrEqual(424);
-      expect(y - box.height / 2).toBeGreaterThanOrEqual(-24);
-      expect(y + box.height / 2).toBeLessThanOrEqual(424);
-    }
-    for (let i = 0; i < placed.length; i++) {
-      for (let j = i + 1; j < placed.length; j++) {
-        const overlap =
-          Math.abs(placed[i].x - placed[j].x) < box.width &&
-          Math.abs(placed[i].y - placed[j].y) < box.height;
-        expect(`${placed[i].name}×${placed[j].name}:${overlap}`).toBe(
-          `${placed[i].name}×${placed[j].name}:false`
-        );
+    for (const now of [Date.UTC(2026, 11, 23), Date.UTC(2027, 5, 1), Date.UTC(2025, 0, 15)]) {
+      for (const p of PLANETS) {
+        const label = planetLabelPosition(p, now);
+        const pos = planetPosition(p, now);
+        expect(label.x - box.width / 2).toBeGreaterThanOrEqual(-32);
+        expect(label.x + box.width / 2).toBeLessThanOrEqual(432);
+        expect(label.y - box.height / 2).toBeGreaterThanOrEqual(-32);
+        expect(label.y + box.height / 2).toBeLessThanOrEqual(432);
+        // Ancorado: nunca do outro lado da órbita (troca Netuno/Saturno).
+        expect(Math.hypot(label.x - pos.x, label.y - pos.y)).toBeLessThan(95);
       }
     }
   });

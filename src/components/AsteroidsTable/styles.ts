@@ -28,8 +28,9 @@ export const Panel = styled.div.attrs({ "data-pointer-surface": "card" })`
 `;
 export const HeroGrid = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
-  gap: 1.1rem;
+  grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.75fr);
+  gap: clamp(0.9rem, 1.6vw, 1.6rem);
+  @media (min-width: 1500px) { grid-template-columns: minmax(0, 1.8fr) minmax(340px, 0.7fr); }
   align-items: start;
   @media (max-width: 860px) { grid-template-columns: minmax(0, 1fr); }
 `;
@@ -48,7 +49,7 @@ export const RadarWrap = styled(Panel)`
     background: radial-gradient(closest-side, rgba(56, 189, 248, 0.22), transparent);
     pointer-events: none;
   }
-  svg, canvas { width: min(100%, 600px); max-width: 100%; height: auto; position: relative; display: block; }
+  svg, canvas { width: 100%; max-width: 100%; height: auto; position: relative; display: block; }
   circle.point-hit { cursor: pointer; outline: none; }
   .svg-label {
     fill: var(--svg-label); stroke: var(--svg-label-stroke);
@@ -56,7 +57,7 @@ export const RadarWrap = styled(Panel)`
   }
   .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 4 5; stroke-width: 1.6; }
   circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
-  .radar-stage { position: relative; width: min(100%, 640px); }
+  .radar-stage { position: relative; width: 100%; min-width: 0; }
   .closest-callout {
     min-height: 44px; margin: 0.5rem 0 0.25rem; padding: 0.55rem 1rem;
     border: 1px solid var(--accent); border-radius: 999px; cursor: pointer;
@@ -72,7 +73,7 @@ export const RadarWrap = styled(Panel)`
   .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
   .planet-detail {
     position: relative; display: grid; gap: 0.3rem; text-align: left;
-    width: min(100%, 600px); margin: 0.6rem 0; padding: 0.9rem 1rem;
+    width: min(100%, 760px); margin: 0.6rem 0; padding: 0.9rem 1rem;
     background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 1rem;
     color: var(--text-body); font-size: 0.9rem; line-height: 1.5;
   }
@@ -144,7 +145,7 @@ export const Stats = styled.div`
 `;
 export const Controls = styled(Panel)`
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto auto auto;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto auto auto;
   gap: 0.75rem;
   align-items: end;
   label { color: var(--text-body); display: grid; gap: 0.45rem; font-size: 0.82rem; font-weight: 700; }
@@ -159,6 +160,7 @@ export const Controls = styled(Panel)`
   }
   input::placeholder { color: var(--text-muted); }
   input:focus, select:focus { border-color: var(--border-strong); outline: none; box-shadow: 0 0 0 3px rgba(110,231,255,.18); }
+  .filter-summary { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.86rem; }
   .chips-row {
     grid-column: 1 / -1;
     display: flex;
@@ -169,9 +171,10 @@ export const Controls = styled(Panel)`
   .chips-row > :first-child { flex: 1 1 auto; min-width: 0; }
   .chips-actions { display: flex; gap: 0.5rem; flex: 0 0 auto; }
   .chips-actions button { min-height: 44px; padding: 0.5rem 0.95rem; font-size: 0.86rem; white-space: nowrap; }
-  @media (max-width: 980px) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
+  @media (max-width: 1100px) { grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
   @media (max-width: 640px) {
-    .chips-row { flex-direction: column; }
+    .filter-summary { grid-column: 1 / -1; color: var(--text-muted); font-size: 0.86rem; }
+  .chips-row { flex-direction: column; }
     .chips-actions { width: 100%; }
     .chips-actions button { flex: 1; }
   }
@@ -380,6 +383,7 @@ export const NextFive = styled(Panel)`
   .next-five-hint { color: var(--text-body); font-size: 0.92rem; line-height: 1.55; margin-top: 0.3rem; }
   .next-five-strip {
     display: flex; gap: 0.75rem; margin-top: 0.9rem;
+    @media (min-width: 1100px) { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow-x: visible; }
     overflow-x: auto; padding-bottom: 0.35rem;
     -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
     scrollbar-width: thin; max-width: 100%;

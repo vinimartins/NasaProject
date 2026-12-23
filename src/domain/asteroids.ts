@@ -122,6 +122,43 @@ export function watchWindow(item: Approach, windowStartMs: number): WatchWindow 
   };
 }
 
+export type ApproachSort = "date" | "distance" | "size" | "velocity";
+export interface ApproachFilters {
+  search?: string;
+  day?: string;
+  hazardOnly?: boolean;
+  favoritesOnly?: boolean;
+  favoriteIds?: string[];
+  /** Teto de distância em distâncias lunares; 0/undefined = sem teto. */
+  maxLunar?: number;
+  sort?: ApproachSort;
+}
+
+const normalize = (value: string) =>
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+/** Filtro + ordenação puros (busca sem acento/caixa, teto em luas). */
+export function filterApproaches(items: Approach[], filters: ApproachFilters): Approach[] {
+  const query = normalize(filters.search || "");
+  const result = items.filter(
+    (item) =>
+      (!query || normalize(item.name).includes(query) || normalize(item.id).includes(query)) &&
+      (!filters.day || dayKey(item.approachAt) === filters.day) &&
+      (!filters.hazardOnly || item.hazardous) &&
+      (!filters.favoritesOnly || (filters.favoriteIds || []).includes(item.id)) &&
+      (!filters.maxLunar || item.distanceKm / LUNAR_DISTANCE_KM <= filters.maxLunar)
+  );
+  return [...result].sort((a, b) =>
+    filters.sort === "distance"
+      ? a.distanceKm - b.distanceKm
+      : filters.sort === "size"
+      ? b.diameterMaxKm - a.diameterMaxKm
+      : filters.sort === "velocity"
+      ? b.velocityKmh - a.velocityKmh
+      : a.approachAt.getTime() - b.approachAt.getTime()
+  );
+}
+
 export function groupByDay(items: Approach[]): [string, number][] {
   const grouped = new Map<string, number>();
   items.forEach((item) => {

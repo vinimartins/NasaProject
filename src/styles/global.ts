@@ -73,6 +73,7 @@ export const GlobalStyle = createGlobalStyle`
     background-attachment: fixed;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   html, body { max-width: 100%; overflow-x: hidden; }
   body {

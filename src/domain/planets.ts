@@ -88,32 +88,36 @@ export function planetAngle(planet: Planet, nowMs: number): number {
   return ((longitude % 360) * Math.PI) / 180 - Math.PI / 2;
 }
 
-/**
- * Ângulo (graus) do rótulo de cada órbita na vista em escala. Ângulo
- * fixo por índice empilhava rótulos internos (Mercúrio×Vênus) e
- * cortava os externos na borda; estes foram escolhidos para caixas de
- * rótulo sem colisão entre si e com o Sol (provado em planets.test.ts).
- */
-const LABEL_ANGLES: Record<string, number> = {
-  "Mercúrio": -135, "Vênus": 40, "Terra": 165, "Marte": -30,
-  "Júpiter": 95, "Saturno": -140, "Urano": 10, "Netuno": -65,
-};
-
 /** Caixa reservada ao rótulo em duas linhas (nome + UA) no viewBox. */
 export const PLANET_LABEL_BOX = { width: 84, height: 34 } as const;
 
-/**
- * Posição do rótulo da órbita no SVG 400×400 (viewBox -24 -24 448 448),
- * clampada para a caixa inteira caber no viewBox — nunca cortada.
- */
-export function planetLabelPosition(planet: Planet): { x: number; y: number } {
-  const angle = ((LABEL_ANGLES[planet.name] ?? -90) * Math.PI) / 180;
+/** Posição desenhada do planeta na vista em escala (centro 200,200). */
+export function planetPosition(planet: Planet, nowMs: number): { x: number; y: number } {
+  const angle = planetAngle(planet, nowMs);
   const orbitR = planetOrbitRadius(planet.au);
+  return { x: 200 + Math.cos(angle) * orbitR, y: 200 + Math.sin(angle) * orbitR };
+}
+
+/**
+ * Rótulo ancorado NO planeta (não num ângulo fixo da órbita — isso
+ * fazia "Netuno" aparecer junto a Saturno). Deslocamento radial para
+ * fora + tangencial alternado por índice para vizinhos não colidirem,
+ * clampado ao viewBox -32..432; a linha-guia liga rótulo e planeta.
+ */
+export function planetLabelPosition(
+  planet: Planet,
+  nowMs: number = Date.now()
+): { x: number; y: number } {
+  const index = PLANETS.findIndex((p) => p.name === planet.name);
+  const angle = planetAngle(planet, nowMs);
+  const pos = planetPosition(planet, nowMs);
+  const radial = 26 + planetDrawRadius(planet.diameterKm);
+  const tangent = (index % 2 === 0 ? 1 : -1) * 14;
   const clamp = (value: number, half: number) =>
-    Math.min(424 - half - 2, Math.max(-24 + half + 2, value));
+    Math.min(432 - half - 2, Math.max(-32 + half + 2, value));
   return {
-    x: clamp(200 + Math.cos(angle) * orbitR, PLANET_LABEL_BOX.width / 2),
-    y: clamp(200 + Math.sin(angle) * orbitR, PLANET_LABEL_BOX.height / 2),
+    x: clamp(pos.x + Math.cos(angle) * radial - Math.sin(angle) * tangent, PLANET_LABEL_BOX.width / 2),
+    y: clamp(pos.y + Math.sin(angle) * radial + Math.cos(angle) * tangent, PLANET_LABEL_BOX.height / 2),
   };
 }
 
