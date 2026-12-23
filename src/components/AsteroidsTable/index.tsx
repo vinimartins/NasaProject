@@ -19,7 +19,7 @@ import {
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
 import {
-  Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
+  PLANETS, Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
   orbitVisible, planetDrawRadius, planetLabelPositions, planetName, planetOrbitRadius, planetPosition, planetVisible, visiblePlanets, SCALE_CENTER, SCALE_X,
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
@@ -256,20 +256,22 @@ export function AsteroidsTable() {
               : `${t("radarSub")} ${radar3d ? t("radarHint3d") : t("radarHint2d")}`}
           </p>
           <div role="group" aria-label={t("viewGroup")} style={{ display: "flex", gap: ".5rem", margin: ".4rem 0", flexWrap: "wrap", justifyContent: "center" }}>
-            <Button active={view === "asteroids"} onClick={() => { setView("asteroids"); setPlanet(null); }}>{t("asteroids")}</Button>
-            <Button active={view === "planets"} onClick={() => { setView("planets"); setPlanet(null); }}>{t("planetsScale")}</Button>
-            <label className="planets-toggle">
+            <Button active={view === "asteroids"} aria-pressed={view === "asteroids"} onClick={() => { setView("asteroids"); setPlanet(null); }}>{t("asteroids")}</Button>
+            <Button active={view === "planets"} aria-pressed={view === "planets"} onClick={() => { setView("planets"); setPlanet(null); }}>{t("planetsScale")}</Button>
+            <label className="planets-toggle" aria-disabled={view === "asteroids" && !radar3d}>
               <input
                 type="checkbox"
+                disabled={view === "asteroids" && !radar3d}
                 checked={showPlanets}
                 aria-describedby={showPlanets ? undefined : "planets-hidden-hint"}
                 onChange={(e) => setShowPlanets(e.target.checked)}
               />
               {t("showPlanets")}
             </label>
-            <label className="planets-toggle">
+            <label className="planets-toggle" aria-disabled={view === "asteroids" && !radar3d}>
               <input
                 type="checkbox"
+                disabled={view === "asteroids" && !radar3d}
                 checked={showOrbits}
                 aria-describedby={showOrbits ? undefined : "orbits-hidden-hint"}
                 onChange={(e) => setShowOrbits(e.target.checked)}
@@ -278,16 +280,16 @@ export function AsteroidsTable() {
             </label>
             <Button onClick={() => setMeteorSim(true)}>{t("simulateMeteor")}</Button>
           </div>
-          {!showPlanets && (
+          {!showPlanets && !(view === "asteroids" && !radar3d) && (
             <p id="planets-hidden-hint" className="planets-hidden-hint" role="status">{t("planetsHiddenHint")}</p>
           )}
-          {!showOrbits && (
+          {!showOrbits && !(view === "asteroids" && !radar3d) && (
             <p id="orbits-hidden-hint" className="planets-hidden-hint" role="status">{t("orbitsHiddenHint")}</p>
           )}
           {view === "asteroids" && (
           <div role="group" aria-label={t("radarMode")} style={{ display: "flex", gap: ".5rem", margin: ".4rem 0" }}>
-            <Button active={radar3d} onClick={() => setRadar3d(true)}>Radar 3D</Button>
-            <Button active={!radar3d} onClick={() => setRadar3d(false)}>Radar 2D</Button>
+            <Button active={radar3d} aria-pressed={radar3d} onClick={() => setRadar3d(true)}>Radar 3D</Button>
+            <Button active={!radar3d} aria-pressed={!radar3d} onClick={() => setRadar3d(false)}>Radar 2D</Button>
           </div>
           )}
           {view === "asteroids" && closestFiltered && (
@@ -306,17 +308,15 @@ export function AsteroidsTable() {
             <svg className="planets-svg" viewBox="0 0 800 400" role="img" aria-label={t("planetsAria")}>
               <circle cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} r={bodyDrawRadius(SUN_DIAMETER_KM)} fill="#fbbf24" />
               <text className="svg-label" x={SCALE_CENTER.x} y={SCALE_CENTER.y + bodyDrawRadius(SUN_DIAMETER_KM) + 15} textAnchor="middle" fontSize="12">{t("sun")}</text>
+              {orbitVisible(showOrbits) && PLANETS.map((pl) => (
+                <ellipse key={`orbit-${pl.name}`} className="svg-orbit" data-orbit={pl.name} cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} rx={planetOrbitRadius(pl.au) * SCALE_X} ry={planetOrbitRadius(pl.au)} strokeWidth={planet?.name === pl.name ? 2.5 : 1.4} style={planet?.name === pl.name ? { stroke: "var(--accent)" } : undefined} />
+              ))}
               {visiblePlanets(showPlanets).map((pl) => {
-                const orbitR = planetOrbitRadius(pl.au);
                 const { x, y } = planetPosition(pl, now);
                 const r = planetDrawRadius(pl.diameterKm);
-                const isSel = planet?.name === pl.name;
                 const label = planetLabels.get(pl.name)!;
                 return (
                   <g key={pl.name}>
-                    {orbitVisible(pl, showPlanets, showOrbits) && (
-                      <ellipse className="svg-orbit" data-orbit={pl.name} cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} rx={orbitR * SCALE_X} ry={orbitR} strokeWidth={isSel ? 2.5 : 1.4} style={isSel ? { stroke: "var(--accent)" } : undefined} />
-                    )}
                     {/* Rótulo ancorado no planeta + linha-guia: nunca
                         aparece junto a outro planeta. */}
                     <line x1={x} y1={y} x2={label.x} y2={label.y} stroke="var(--accent)" strokeWidth="1.2" opacity="0.65" />

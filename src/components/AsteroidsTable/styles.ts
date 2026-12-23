@@ -80,6 +80,8 @@ export const RadarWrap = styled(Panel)`
   }
   .planets-toggle input { width: 18px; height: 18px; accent-color: #38bdf8; cursor: pointer; }
   .planets-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .planets-toggle[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; }
+  .planets-toggle input:disabled { cursor: not-allowed; }
   .planets-hidden-hint { color: var(--text-muted); font-size: 0.82rem; margin: 0.15rem 0 0.4rem; }
   .radar-tooltip {
     position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 3;

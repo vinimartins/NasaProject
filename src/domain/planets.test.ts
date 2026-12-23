@@ -143,14 +143,9 @@ describe("filtro mostrar/ocultar planetas", () => {
   });
 });
 
-describe("filtro mostrar/ocultar órbitas (independente)", () => {
-  it("órbita exige planeta visível E órbitas ligadas", () => {
-    const jupiter = PLANETS.find((p) => p.name === "Júpiter")!;
-    const earth = PLANETS.find((p) => p.name === "Terra")!;
-    expect(orbitVisible(jupiter, true, true)).toBe(true);
-    expect(orbitVisible(jupiter, true, false)).toBe(false);
-    expect(orbitVisible(jupiter, false, true)).toBe(false);
-    expect(orbitVisible(earth, false, true)).toBe(true);
-    expect(orbitVisible(earth, false, false)).toBe(false);
+describe("filtro mostrar/ocultar órbitas (independência total)", () => {
+  it("órbita depende só do filtro de órbitas, nunca do de planetas", () => {
+    expect(orbitVisible(true)).toBe(true);
+    expect(orbitVisible(false)).toBe(false);
   });
 });
