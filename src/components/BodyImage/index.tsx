@@ -1,40 +1,67 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import styled from "styled-components";
-import { imagedAsteroidName, nasaImageSearchUrl, pickNasaImage, type NasaImage } from "../../domain/bodyImage";
+import {
+  CURATED_PLANET_IMAGES,
+  imagedAsteroidName,
+  nasaImageByIdUrl,
+  nasaImageSearchUrl,
+  pickCuratedImage,
+  pickNasaImage,
+  type NasaImage,
+} from "../../domain/bodyImage";
 import { usePrefs } from "../../preferences";
 
 /**
- * Imagem realista do corpo clicado, lazy (só busca ao abrir o painel):
- * planeta e asteroide já fotografado ganham foto real da NASA Image
- * Library (sem chave), com crédito e link da fonte; asteroide comum
- * ganha rocha ilustrativa declarada — forma real desconhecida.
- * Falha de rede cai para representação ilustrativa, nunca quebra.
+ * Imagem realista do corpo clicado, lazy: planeta usa ID curado da
+ * missão recente (busca por missão mais nova quando existe, fallback
+ * no ID verificado), maior resolução razoável via srcset, crédito
+ * único e nota honesta de limite. Asteroide comum: rocha ilustrativa
+ * declarada, forma gerada do nome (cada um com silhueta própria).
  */
 const cache = new Map<string, Promise<NasaImage | null>>();
+
+async function fetchJson(url: string): Promise<unknown> {
+  const r = await fetch(url);
+  return r.ok ? r.json() : null;
+}
 
 function fetchNasaImage(nameEn: string, kind: "planet" | "asteroid"): Promise<NasaImage | null> {
   const key = `${kind}:${nameEn}`;
   let pending = cache.get(key);
   if (!pending) {
-    pending = fetch(nasaImageSearchUrl(nameEn, kind))
-      .then((r) => (r.ok ? r.json() : null))
-      .then((payload) => pickNasaImage(payload, nameEn))
-      .catch(() => null);
+    pending = (async () => {
+      const curated = kind === "planet" ? CURATED_PLANET_IMAGES[nameEn] : undefined;
+      if (curated?.missionQuery) {
+        const found = pickNasaImage(
+          await fetchJson(nasaImageSearchUrl(nameEn, kind)),
+          nameEn,
+          curated.requiredTerms ?? []
+        );
+        if (found) return { ...found, mission: curated.mission, notePt: curated.notePt, noteEn: curated.noteEn };
+      }
+      if (curated) {
+        const byId = pickCuratedImage(await fetchJson(nasaImageByIdUrl(curated.nasaId)), curated.nasaId);
+        if (byId) return { ...byId, mission: curated.mission, notePt: curated.notePt, noteEn: curated.noteEn };
+      }
+      return pickNasaImage(await fetchJson(nasaImageSearchUrl(nameEn, kind)), nameEn);
+    })().catch(() => null);
     cache.set(key, pending);
   }
   return pending;
 }
 
 const Figure = styled.figure`
-  margin: 0.7rem 0 0;
-  max-width: 420px;
+  margin: 0.8rem 0 0;
+  width: 100%;
+  max-width: 640px;
   img, svg {
     display: block;
     width: 100%;
-    max-height: 300px;
+    aspect-ratio: 16 / 10;
+    max-height: 400px;
     object-fit: cover;
     border-radius: 14px;
-    background: #050816;
+    background: #02040c;
   }
   figcaption {
     margin-top: 0.45rem;
@@ -45,69 +72,84 @@ const Figure = styled.figure`
   figcaption a { color: inherit; font-weight: 700; }
 `;
 
-/** Rocha ilustrativa realista (irregular, crateras, sombra) em SVG. */
+/** Hash estável do nome: silhueta e crateras próprias por asteroide. */
+function seedFrom(name: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
 function IllustrativeRock({ label }: { label: string }) {
+  const { path, craters, specks } = useMemo(() => {
+    let s = seedFrom(label);
+    const rnd = () => {
+      s = Math.imul(s ^ (s >>> 15), 2246822519);
+      return ((s >>> 9) % 1000) / 1000;
+    };
+    const pts: string[] = [];
+    for (let i = 0; i < 26; i++) {
+      const a = (i / 26) * Math.PI * 2;
+      const r = 78 + rnd() * 42;
+      pts.push(`${i === 0 ? "M" : "L"}${(320 + Math.cos(a) * r * 1.55).toFixed(1)},${(200 + Math.sin(a) * r).toFixed(1)}`);
+    }
+    const craters = Array.from({ length: 46 }, () => ({
+      x: 170 + rnd() * 300, y: 110 + rnd() * 180, r: 3 + rnd() * 17, o: 0.25 + rnd() * 0.5,
+    }));
+    const specks = Array.from({ length: 220 }, () => ({
+      x: 150 + rnd() * 340, y: 90 + rnd() * 220, r: 0.6 + rnd() * 1.8, o: 0.15 + rnd() * 0.55,
+    }));
+    return { path: `${pts.join(" ")} Z`, craters, specks };
+  }, [label]);
   return (
-    <svg viewBox="0 0 420 260" role="img" aria-label={label}>
+    <svg viewBox="0 0 640 400" role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
       <defs>
-        <radialGradient id="bi-space" cx="70%" cy="40%" r="90%">
-          <stop offset="0%" stopColor="#16224a" /><stop offset="100%" stopColor="#030612" />
+        <radialGradient id="bi-space" cx="68%" cy="38%" r="95%">
+          <stop offset="0%" stopColor="#101a38" /><stop offset="100%" stopColor="#01030a" />
         </radialGradient>
-        <radialGradient id="bi-rock" cx="32%" cy="26%" r="88%">
-          <stop offset="0%" stopColor="#c2ae94" /><stop offset="42%" stopColor="#77624e" />
-          <stop offset="76%" stopColor="#403127" /><stop offset="100%" stopColor="#170f0a" />
+        <radialGradient id="bi-rock" cx="30%" cy="24%" r="92%">
+          <stop offset="0%" stopColor="#c9b69c" /><stop offset="38%" stopColor="#7d6750" />
+          <stop offset="74%" stopColor="#403127" /><stop offset="100%" stopColor="#120b07" />
         </radialGradient>
-        <filter id="bi-tex">
-          <feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="4" seed="11" />
-          <feColorMatrix type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .9 .9 .9 0 -.5" />
-          <feComposite operator="in" in2="SourceGraphic" />
-        </filter>
-        <clipPath id="bi-clip">
-          <path d="M96,138 L128,72 L196,44 L272,58 L330,104 L342,166 L292,216 L204,228 L128,202 Z" />
-        </clipPath>
+        <filter id="bi-rough"><feTurbulence type="fractalNoise" baseFrequency=".045 .07" numOctaves="5" seed="17" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="16" /></filter>
+        <filter id="bi-grain"><feTurbulence type="fractalNoise" baseFrequency=".16" numOctaves="4" seed="9" /><feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .95 .95 .95 0 -.52" /><feComposite operator="in" in2="SourceGraphic" /></filter>
+        <clipPath id="bi-clip"><path d={path} /></clipPath>
       </defs>
-      <rect width="420" height="260" fill="url(#bi-space)" />
-      {Array.from({ length: 60 }, (_, i) => (
-        <circle key={i} cx={(i * 173 + 31) % 420} cy={(i * 97 + 17) % 260} r={0.7 + (i % 3) * 0.5} fill="#dbeafe" opacity={0.35 + (i % 5) * 0.12} />
+      <rect width="640" height="400" fill="url(#bi-space)" />
+      {Array.from({ length: 130 }, (_, i) => (
+        <circle key={i} cx={(i * 173 + 31) % 640} cy={(i * 97 + 17) % 400} r={0.5 + (i % 3) * 0.45} fill="#dbeafe" opacity={0.25 + (i % 5) * 0.13} />
       ))}
-      <path d="M96,138 L128,72 L196,44 L272,58 L330,104 L342,166 L292,216 L204,228 L128,202 Z"
-        fill="url(#bi-rock)" stroke="#0b0603" strokeWidth="3" />
-      <g clipPath="url(#bi-clip)">
-        <path d="M96,138 L196,44 L226,132 L160,208 L128,202 Z" fill="#fff" opacity=".12" />
-        <path d="M272,58 L342,166 L292,216 L226,132 Z" fill="#000" opacity=".3" />
-        <rect x="80" y="30" width="280" height="210" fill="#000" filter="url(#bi-tex)" opacity=".5" />
-        <g fill="#261a12" stroke="#a98a68" strokeWidth="2.5">
-          <ellipse cx="176" cy="104" rx="30" ry="20" transform="rotate(-16 176 104)" />
-          <ellipse cx="262" cy="152" rx="36" ry="24" transform="rotate(12 262 152)" />
-          <ellipse cx="196" cy="184" rx="20" ry="13" />
-          <ellipse cx="292" cy="92" rx="15" ry="10" />
-          <ellipse cx="138" cy="162" rx="13" ry="9" />
+      <g filter="url(#bi-rough)">
+        <path d={path} fill="url(#bi-rock)" />
+        <g clipPath="url(#bi-clip)">
+          <path d="M140,400 L360,60 L470,400 Z" fill="#fff" opacity=".10" />
+          <path d="M420,70 L640,400 L430,400 L360,190 Z" fill="#000" opacity=".42" />
+          {craters.map((c, i) => (
+            <g key={i} opacity={c.o}>
+              <circle cx={c.x} cy={c.y} r={c.r} fill="#1d130c" />
+              <path d={`M${c.x - c.r},${c.y} A${c.r},${c.r} 0 0 1 ${c.x + c.r},${c.y}`} fill="none" stroke="#d8c3a5" strokeWidth={Math.max(1, c.r / 7)} opacity=".55" />
+            </g>
+          ))}
+          {specks.map((c, i) => <circle key={i} cx={c.x} cy={c.y} r={c.r} fill={i % 2 ? "#e8dcc8" : "#17100b"} opacity={c.o} />)}
+          <rect x="120" y="60" width="400" height="280" fill="#000" filter="url(#bi-grain)" opacity=".55" />
         </g>
       </g>
+      <path d={path} fill="none" stroke="#f5e6cf" strokeWidth="1.6" opacity=".28" filter="url(#bi-rough)" />
     </svg>
   );
 }
 
-/** Esfera ilustrativa do planeta (fallback sem foto). */
 function IllustrativePlanet({ label, color }: { label: string; color: string }) {
   return (
-    <svg viewBox="0 0 420 260" role="img" aria-label={label}>
+    <svg viewBox="0 0 640 400" role="img" aria-label={label} preserveAspectRatio="xMidYMid slice">
       <defs>
         <radialGradient id="bi-planet" cx="34%" cy="28%" r="85%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity=".85" />
-          <stop offset="28%" stopColor={color} />
+          <stop offset="0%" stopColor="#ffffff" stopOpacity=".8" />
+          <stop offset="30%" stopColor={color} />
           <stop offset="100%" stopColor="#020617" />
         </radialGradient>
-        <clipPath id="bi-pclip"><circle cx="210" cy="130" r="96" /></clipPath>
       </defs>
-      <rect width="420" height="260" fill="#050816" />
-      <circle cx="210" cy="130" r="96" fill="url(#bi-planet)" />
-      <g clipPath="url(#bi-pclip)" opacity=".28" fill="#000">
-        <ellipse cx="210" cy="92" rx="110" ry="13" />
-        <ellipse cx="210" cy="138" rx="112" ry="16" />
-        <ellipse cx="210" cy="182" rx="104" ry="12" />
-      </g>
-      <circle cx="210" cy="130" r="96" fill="none" stroke={color} strokeWidth="2" opacity=".7" />
+      <rect width="640" height="400" fill="#02040c" />
+      <circle cx="320" cy="200" r="150" fill="url(#bi-planet)" />
     </svg>
   );
 }
@@ -119,12 +161,11 @@ export function BodyImage({
   color = "#9a8a7a",
 }: {
   kind: "planet" | "asteroid";
-  /** Nome em inglês p/ busca (planeta) ou nome NeoWs (asteroide). */
   nameEn: string;
   displayName: string;
   color?: string;
 }) {
-  const { t } = usePrefs();
+  const { t, lang } = usePrefs();
   const imagedName = kind === "planet" ? nameEn : imagedAsteroidName(nameEn);
   const [image, setImage] = useState<NasaImage | null>(null);
   const [settled, setSettled] = useState(false);
@@ -146,15 +187,24 @@ export function BodyImage({
   }, [imagedName, kind]);
 
   if (image) {
+    const note = lang === "en" ? image.noteEn : image.notePt;
     return (
       <Figure>
-        <img src={image.src} alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
-          loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+        <img
+          src={image.src}
+          srcSet={image.srcSet}
+          sizes="(max-width: 700px) 92vw, 640px"
+          alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
+          loading="lazy"
+          decoding="async"
+          referrerPolicy="no-referrer"
+        />
         <figcaption>
-          {t("bodyPhoto")} · {image.title}
+          {t("bodyPhoto")}{image.mission ? ` · ${image.mission}` : ""} — {image.title}
           <br />
           {t("photoCredit")}: {image.credit} ·{" "}
           <a href={image.sourceUrl} target="_blank" rel="noreferrer">{t("photoSource")}</a>
+          {note ? <><br />{note}</> : null}
         </figcaption>
       </Figure>
     );

@@ -222,14 +222,14 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
             <stop offset="100%" stopColor="#38bdf8" stopOpacity="0" />
           </radialGradient>
           <radialGradient id="ma-ocean" cx="34%" cy="28%" r="82%">
-            <stop offset="0%" stopColor="#7dd3fc" />
-            <stop offset="34%" stopColor="#1d7fd6" />
+            <stop offset="0%" stopColor="#5b8fc4" />
+            <stop offset="34%" stopColor="#17548f" />
             <stop offset="68%" stopColor="#0b3f8f" />
             <stop offset="100%" stopColor="#041b47" />
           </radialGradient>
           <linearGradient id="ma-land" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#86c06c" />
-            <stop offset="55%" stopColor="#3e7d46" />
+            <stop offset="0%" stopColor="#5d7d55" />
+            <stop offset="55%" stopColor="#3d5c3a" />
             <stop offset="100%" stopColor="#8a7a45" />
           </linearGradient>
           <radialGradient id="ma-terminator" cx="30%" cy="26%" r="86%">
@@ -238,8 +238,8 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
             <stop offset="100%" stopColor="#000" stopOpacity=".78" />
           </radialGradient>
           <radialGradient id="ma-rock" cx="32%" cy="26%" r="88%">
-            <stop offset="0%" stopColor="#b8a58e" />
-            <stop offset="38%" stopColor="#6f5b49" />
+            <stop offset="0%" stopColor="#9c8a74" />
+            <stop offset="38%" stopColor="#57463a" />
             <stop offset="72%" stopColor="#3d2f26" />
             <stop offset="100%" stopColor="#17100c" />
           </radialGradient>
@@ -283,13 +283,13 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
         <circle cx="1245" cy="650" r="330" fill="url(#ma-earth-glow)" />
         <circle cx="1245" cy="650" r="238" fill="url(#ma-ocean)" />
         <g clipPath="url(#ma-earth-clip)">
-          <path fill="url(#ma-land)" opacity=".95" d="M1052,520 q58,-72 138,-58 q64,10 52,58 q-8,40 -54,44 q-16,34 -58,30 q-62,-6 -78,-74 Z" />
-          <path fill="url(#ma-land)" opacity=".9" d="M1128,648 q52,-18 82,22 q26,42 -6,92 q-26,44 -62,30 q-38,-16 -34,-70 q2,-48 20,-74 Z" />
-          <path fill="url(#ma-land)" opacity=".92" d="M1308,500 q88,-44 150,10 q52,46 18,96 q-30,42 -92,34 q-66,-8 -88,-56 q-16,-52 12,-84 Z" />
-          <path fill="url(#ma-land)" opacity=".85" d="M1362,700 q70,-26 112,22 q34,42 -8,78 q-44,34 -96,6 q-44,-28 -36,-66 q4,-28 28,-40 Z" />
+          <path fill="url(#ma-land)" opacity=".82" d="M1052,520 q58,-72 138,-58 q64,10 52,58 q-8,40 -54,44 q-16,34 -58,30 q-62,-6 -78,-74 Z" />
+          <path fill="url(#ma-land)" opacity=".8" d="M1128,648 q52,-18 82,22 q26,42 -6,92 q-26,44 -62,30 q-38,-16 -34,-70 q2,-48 20,-74 Z" />
+          <path fill="url(#ma-land)" opacity=".82" d="M1308,500 q88,-44 150,10 q52,46 18,96 q-30,42 -92,34 q-66,-8 -88,-56 q-16,-52 12,-84 Z" />
+          <path fill="url(#ma-land)" opacity=".76" d="M1362,700 q70,-26 112,22 q34,42 -8,78 q-44,34 -96,6 q-44,-28 -36,-66 q4,-28 28,-40 Z" />
           <path fill="#d9c98f" opacity=".5" d="M1170,470 q44,-20 76,4 q-30,22 -76,-4 Z M1330,612 q52,-14 84,14 q-44,20 -84,-14 Z" />
           <ellipse cx="1245" cy="428" rx="150" ry="34" fill="#f8fafc" opacity=".9" filter="url(#ma-soft)" />
-          <g className="clouds" fill="#ffffff" opacity=".72" filter="url(#ma-soft)">
+          <g className="clouds" fill="#ffffff" opacity=".42" filter="url(#ma-softer)">
             <path d="M1040,560 q90,-34 190,-8 q-70,30 -190,8 Z" />
             <path d="M1180,700 q120,-40 230,-6 q-96,36 -230,6 Z" />
             <path d="M1085,640 q70,-24 140,-4 q-58,24 -140,4 Z" />
@@ -303,9 +303,9 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
         {/* Meteoro: rastro de plasma, faíscas e rocha com crateras */}
         <g className="meteor-flight">
           <g className="plasma">
-            <path d="M-560,0 L-58,-34 Q-18,0 -58,38 Z" fill="url(#ma-plasma)" opacity=".55" filter="url(#ma-softer)" />
-            <path d="M-470,0 L-52,-20 Q-14,0 -52,24 Z" fill="url(#ma-plasma)" opacity=".8" filter="url(#ma-soft)" />
-            <path d="M-360,0 L-46,-10 Q-10,0 -46,13 Z" fill="#fff7ed" opacity=".9" filter="url(#ma-soft)" />
+            <path d="M-720,0 L-58,-13 Q-18,0 -58,15 Z" fill="url(#ma-plasma)" opacity=".38" filter="url(#ma-softer)" />
+            <path d="M-560,0 L-52,-8 Q-14,0 -52,10 Z" fill="url(#ma-plasma)" opacity=".62" filter="url(#ma-soft)" />
+            <path d="M-420,0 L-46,-4 Q-10,0 -46,5 Z" fill="#fff7ed" opacity=".85" filter="url(#ma-soft)" />
           </g>
           {SPARKS.map((s, i) => (
             <circle
@@ -318,7 +318,7 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
               style={{ animationDelay: `${s.delay}s` }}
             />
           ))}
-          <circle cx="-6" cy="0" r="96" fill="#f97316" opacity=".34" filter="url(#ma-softer)" />
+          <circle cx="-6" cy="0" r="64" fill="#f97316" opacity=".26" filter="url(#ma-softer)" />
           <g className="rock">
             <path d={ROCK_PATH} fill="url(#ma-rock)" stroke="#0c0705" strokeWidth="3" />
             <g clipPath="url(#ma-rock-clip)">
@@ -333,13 +333,9 @@ export function MeteorAlert({ onClose }: { onClose: () => void }) {
                 <ellipse cx="40" cy="-34" rx="10" ry="7" />
                 <ellipse cx="-46" cy="18" rx="9" ry="6" />
               </g>
-              <g stroke="#ffb347" strokeWidth="3" strokeLinecap="round" opacity=".9">
-                <path d="M58,-30 L34,-8 L46,14" fill="none" />
-                <path d="M62,26 L38,34 L24,54" fill="none" />
-                <path d="M18,-58 L22,-34" fill="none" />
-              </g>
+              
             </g>
-            <path d="M58,-38 L74,-4 L62,34" fill="none" stroke="#fdba74" strokeWidth="7" strokeLinecap="round" opacity=".95" filter="url(#ma-soft)" />
+            <path d="M58,-38 L74,-4 L62,34" fill="none" stroke="#fdba74" strokeWidth="4" strokeLinecap="round" opacity=".9" filter="url(#ma-soft)" />
           </g>
         </g>
 
