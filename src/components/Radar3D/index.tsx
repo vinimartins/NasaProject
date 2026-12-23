@@ -6,6 +6,7 @@ import {
   bodyRadius3d, planetAngle, planetName, planetOrbitRadius, Planet,
 } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
+import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, clampCameraDistance, labelScaleForOrbit, shouldZoomOnWheel } from "./camera";
 
 /**
  * Radar 3D/4D heliocêntrico com Three.js puro lazy: Sol no centro,
@@ -47,6 +48,9 @@ export function Radar3D({
   const { t, lang, theme } = usePrefs();
   const hostRef = useRef<HTMLDivElement>(null);
   const buildRef = useRef<(() => void) | null>(null);
+  const resetViewRef = useRef<(() => void) | null>(null);
+  const zoomRef = useRef<((factor: number) => void) | null>(null);
+  const [speed, setSpeed] = useState(1);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const reduced =
@@ -54,8 +58,8 @@ export function Radar3D({
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [playing, setPlaying] = useState(!reduced);
   const [day, setDay] = useState(0); // 0–7 dias da janela
-  const stateRef = useRef({ points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs });
-  stateRef.current = { points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs };
+  const stateRef = useRef({ points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs, speed });
+  stateRef.current = { points, selectedId, onSelect, onSelectPlanet, playing, day, showPlanets, showOrbits, windowStartMs, speed };
   const simDate = new Date(windowStartMs + day * 86400000);
 
   useEffect(() => {
@@ -81,8 +85,14 @@ export function Radar3D({
         camera.position.set(0, 6.8, 9.4);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
-        controls.minDistance = 2.2;
-        controls.maxDistance = 18;
+        controls.minDistance = CAMERA_MIN_DISTANCE;
+        controls.maxDistance = CAMERA_MAX_DISTANCE;
+        // Roda sem Ctrl rola a página; só Ctrl/Cmd + roda dá zoom.
+        // Captura antes do OrbitControls para barrar o zoom comum.
+        renderer.domElement.addEventListener("wheel", (event) => {
+          if (!shouldZoomOnWheel(event)) event.stopPropagation();
+          else event.preventDefault();
+        }, { capture: true, passive: false });
         controls.autoRotate = !reduced;
         controls.autoRotateSpeed = 0.35;
         renderer.domElement.addEventListener("pointerdown", () => (controls.autoRotate = false), { once: true });
@@ -238,7 +248,7 @@ export function Radar3D({
         );
         scene.add(sunMesh);
         const sunLabel = makeLabel(t("sun"));
-        sunLabel.scale.set(1.25, 0.31, 1);
+        sunLabel.scale.set(0.95, 0.24, 1);
         sunLabel.position.set(0, bodyRadius3d(SUN_DIAMETER_KM) + 0.1, 0);
         scene.add(sunLabel);
         type PlanetBody = {
@@ -287,7 +297,8 @@ export function Radar3D({
           // Mesmo tamanho legível para todos, ancorado logo acima do
           // corpo (center 0.5,0); o escalonamento por índice só evita
           // colisão entre vizinhos, sem deslocar do planeta.
-          label.scale.set(1.5, 0.375, 1);
+          const labelScale = labelScaleForOrbit(radius);
+          label.scale.set(labelScale, labelScale / 4, 1);
           planetsGroup.add(label);
           // Alvo de clique invisível maior que o corpo: clicar no
           // planeta abre o painel com imagem realista.
@@ -429,12 +440,34 @@ export function Radar3D({
             camera.position.set(0, dist * 0.55, dist * 0.84);
             controls.target.set(0, 0, 0);
             controls.update();
+            zoomRef.current = (factor: number) => {
+              const offset = camera.position.clone().sub(controls.target);
+              offset.setLength(clampCameraDistance(offset.length() * factor));
+              camera.position.copy(controls.target).add(offset);
+              controls.update();
+            };
+            resetViewRef.current = () => {
+              camera.position.set(0, dist * 0.55, dist * 0.84);
+              controls.target.set(0, 0, 0);
+              controls.update();
+            };
           }
         };
         resize();
         const observer = new ResizeObserver(resize);
         observer.observe(host);
 
+        // Destaque do selecionado/assistido: anel pulsante + nome,
+        // para o "Assistir" nao ser so o tempo andando.
+        const highlight = new THREE.Mesh(
+          new THREE.TorusGeometry(0.16, 0.012, 10, 40),
+          new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.95, depthTest: false })
+        );
+        highlight.renderOrder = 11;
+        highlight.visible = false;
+        scene.add(highlight);
+        let highlightLabel: InstanceType<typeof THREE.Sprite> | null = null;
+        let highlightFor = "";
         let frame = 0;
         let last = performance.now();
         let lastUiSync = 0;
@@ -447,13 +480,33 @@ export function Radar3D({
           const now = performance.now();
           const dt = Math.min(now - last, 100);
           last = now;
+          const selectedBody = bodies.find((b) => b.mesh.userData.item.id === stateRef.current.selectedId);
+          highlight.visible = Boolean(selectedBody);
+          if (selectedBody) {
+            highlight.position.copy(selectedBody.mesh.position);
+            highlight.lookAt(camera.position);
+            const pulse = reduced ? 1 : 1 + Math.sin(now / 220) * 0.18;
+            highlight.scale.setScalar(pulse);
+            if (highlightFor !== selectedBody.mesh.userData.item.id) {
+              highlightFor = selectedBody.mesh.userData.item.id;
+              if (highlightLabel) { scene.remove(highlightLabel); (highlightLabel.material as any).map?.dispose?.(); (highlightLabel.material as any).dispose?.(); }
+              highlightLabel = makeLabel(selectedBody.mesh.userData.item.name);
+              highlightLabel.scale.set(1.15, 0.29, 1);
+              scene.add(highlightLabel);
+            }
+            if (highlightLabel) {
+              highlightLabel.visible = true;
+              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + 0.22, selectedBody.mesh.position.z);
+            }
+          } else if (highlightLabel) highlightLabel.visible = false;
+          if (!onScreen || document.hidden) return; // fora da tela: nem calcula nem renderiza
           if (!reduced) {
             earth.rotation.y += 0.0016;
             clouds.rotation.y += 0.0021;
           }
           // 4D: play avança a semana em ~42s e volta ao início.
           if (stateRef.current.playing && !reduced) {
-            simDay = (simDay + dt / 6000) % 7;
+            simDay = (simDay + (dt / 12000) * stateRef.current.speed) % 7; // semana em ~84s a 1x
             // UI (slider/data) sincroniza 4x/s, nao a cada frame.
             if (now - lastUiSync > 250) { lastUiSync = now; setDay(simDay); }
           } else {
@@ -498,7 +551,6 @@ export function Radar3D({
               body.mesh.rotation.x += 0.0012 * body.spin;
             }
           }
-          if (!onScreen || document.hidden) return; // fora da tela: nao renderiza
           controls.update();
           renderer.render(scene, camera);
         };
@@ -507,6 +559,8 @@ export function Radar3D({
         cleanup = () => {
           cancelAnimationFrame(frame);
           buildRef.current = null;
+          resetViewRef.current = null;
+          zoomRef.current = null;
           observer.disconnect();
           io.disconnect();
           controls.dispose();
@@ -530,6 +584,11 @@ export function Radar3D({
   }, [lang, theme]);
 
   useEffect(() => { buildRef.current?.(); }, [points, selectedId]);
+  useEffect(() => {
+    if (ready || failed) return;
+    const timer = window.setTimeout(() => setFailed(true), 9000);
+    return () => window.clearTimeout(timer);
+  }, [ready, failed]);
 
   // "Assistir à aproximação": anima o tempo simulado de −12h a +12h da
   // passagem (só estado local, sem fetch). Reduced motion: salta direto
@@ -586,6 +645,20 @@ export function Radar3D({
         >
           {playing ? t("pause") : t("play")}
         </button>
+        <button
+          type="button"
+          onClick={() => resetViewRef.current?.()}
+          style={{
+            border: "1px solid var(--border-strong)", background: "transparent",
+            color: "var(--text-title)", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700, minHeight: 44,
+          }}
+        >
+          {t("resetView")}
+        </button>
+        <button type="button" aria-label={t("zoomOut")} onClick={() => zoomRef.current?.(1.25)} style={{ border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-title)", borderRadius: 999, width: 44, height: 44, cursor: "pointer", fontSize: 18, fontWeight: 800 }}>−</button>
+        <button type="button" aria-label={t("zoomIn")} onClick={() => zoomRef.current?.(0.8)} style={{ border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-title)", borderRadius: 999, width: 44, height: 44, cursor: "pointer", fontSize: 18, fontWeight: 800 }}>+</button>
+        <button type="button" aria-label={`${t("speed")}: ${speed}×`} onClick={() => setSpeed((s) => (s >= 4 ? 0.5 : s * 2))} style={{ border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-title)", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700, minHeight: 44 }}>{speed}×</button>
+        <button type="button" onClick={() => { setPlaying(false); setDay(0); }} style={{ border: "1px solid var(--border-strong)", background: "transparent", color: "var(--text-title)", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700, minHeight: 44 }}>{t("resetTime")}</button>
         <input
           type="range"
           min={0}
