@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius, watchWindow } from "../../domain/asteroids";
-import { hashSeed, orbitFor, orbitPosition } from "./orbit";
+import { Approach, LUNAR_DISTANCE_KM, RadarPoint, formatDateTime, watchWindow } from "../../domain/asteroids";
+import { Flyby, flybyFor, flybyPosition, hashSeed } from "./orbit";
 import { PLANETS, planetAngle, planetDrawRadius, planetName, planetOrbitRadius } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
 
 /**
- * Radar 3D/4D com Three.js puro lazy: Terra procedural no centro,
- * asteroides rochosos irregulares em órbitas inclinadas e tempo
- * simulado (play da semana) movendo cada um ao longo da sua órbita.
+ * Radar 3D/4D heliocêntrico com Three.js puro lazy: Sol no centro,
+ * planetas (incl. a Terra procedural) orbitando o Sol e asteroides
+ * junto à Terra na passagem, em trajetória aberta esquemática — o
+ * feed NeoWs não traz elementos orbitais (ver orbit.ts).
  * Performance mobile: pixelRatio limitado, geometrias/materiais
  * compartilhados e poucas dezenas de objetos.
  */
@@ -64,11 +65,11 @@ export function Radar3D({
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
-        camera.position.set(0, 5.2, 7.4);
+        camera.position.set(0, 6.8, 9.4);
         const controls = new OrbitControls(camera, renderer.domElement);
         controls.enableDamping = true;
         controls.minDistance = 2.2;
-        controls.maxDistance = 14;
+        controls.maxDistance = 18;
         controls.autoRotate = !reduced;
         controls.autoRotateSpeed = 0.35;
         renderer.domElement.addEventListener("pointerdown", () => (controls.autoRotate = false), { once: true });
@@ -153,21 +154,23 @@ export function Radar3D({
           return tex;
         };
 
+        const earthGroup = new THREE.Group();
         const earth = new THREE.Mesh(
-          new THREE.SphereGeometry(0.58, 32, 32),
+          new THREE.SphereGeometry(0.17, 32, 32),
           new THREE.MeshStandardMaterial({ map: makeEarthTexture(), roughness: 0.75, metalness: 0.05 })
         );
-        scene.add(earth);
+        earthGroup.add(earth);
         const clouds = new THREE.Mesh(
-          new THREE.SphereGeometry(0.596, 24, 24),
+          new THREE.SphereGeometry(0.175, 24, 24),
           new THREE.MeshStandardMaterial({ map: makeCloudTexture(), transparent: true, depthWrite: false, roughness: 1 })
         );
-        scene.add(clouds);
+        earthGroup.add(clouds);
         const atmosphere = new THREE.Mesh(
-          new THREE.SphereGeometry(0.67, 24, 24),
+          new THREE.SphereGeometry(0.196, 24, 24),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.15, side: THREE.BackSide })
         );
-        scene.add(atmosphere);
+        earthGroup.add(atmosphere);
+        scene.add(earthGroup);
 
         // Estrelas de fundo da cena.
         {
@@ -186,26 +189,9 @@ export function Radar3D({
           scene.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xbfdbfe, size: 0.055, transparent: true, opacity: 0.85 })));
         }
 
-        const scale = (lunar: number) => radarRadius(lunar) / 46;
-        RADAR_RINGS.forEach((lunar) => {
-          const r = scale(lunar);
-          const pts: InstanceType<typeof THREE.Vector3>[] = [];
-          for (let i = 0; i <= 64; i++) {
-            const a = (i / 64) * Math.PI * 2;
-            pts.push(new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
-          }
-          const ring = new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints(pts),
-            new THREE.LineDashedMaterial({ color: theme === "light" ? 0x1d4ed8 : 0x94b8ff, transparent: true, opacity: theme === "light" ? 0.75 : 0.55, dashSize: 0.09, gapSize: 0.07 })
-          );
-          ring.computeLineDistances();
-          scene.add(ring);
-        });
-
-        // --- Planetas no radar: esferas rotuladas nos anéis de
-        // distância de referência (escala log da vista "Planetas em
-        // escala", mesma régua /46 dos asteroides). Terra já é o
-        // centro; os outros 7 dão dimensão. Interruptor na UI.
+        // --- Heliocêntrico: Sol no centro, os 8 planetas orbitando o
+        // Sol (escala log da distância real, posição angular aproximada).
+        // Interruptor esconde os outros planetas; Sol e Terra ficam.
         const planetsGroup = new THREE.Group();
         scene.add(planetsGroup);
         const makeLabel = (text: string) => {
@@ -231,8 +217,25 @@ export function Radar3D({
           sprite.renderOrder = 10;
           return sprite;
         };
-        const planetBodies: { mesh: InstanceType<typeof THREE.Mesh>; label: InstanceType<typeof THREE.Sprite>; ring?: InstanceType<typeof THREE.Mesh>; radius: number; angle: number; periodDays: number; labelLift: number }[] = [];
-        PLANETS.filter((pl) => pl.name !== "Terra").forEach((pl, index) => {
+        const sunMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.34, 28, 28),
+          new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+        );
+        scene.add(sunMesh);
+        const sunLabel = makeLabel(t("sun"));
+        sunLabel.scale.set(0.62, 0.17, 1);
+        sunLabel.position.set(0, 0.58, 0);
+        scene.add(sunLabel);
+        type PlanetBody = {
+          object: InstanceType<typeof THREE.Object3D>;
+          label: InstanceType<typeof THREE.Sprite>;
+          orbitLine: InstanceType<typeof THREE.Line>;
+          ring?: InstanceType<typeof THREE.Mesh>;
+          radius: number; angle: number; periodDays: number;
+          labelLift: number; isEarth: boolean;
+        };
+        const planetBodies: PlanetBody[] = [];
+        PLANETS.forEach((pl, index) => {
           const radius = planetOrbitRadius(pl.au) / 46;
           const pts: InstanceType<typeof THREE.Vector3>[] = [];
           for (let i = 0; i <= 72; i++) {
@@ -244,12 +247,13 @@ export function Radar3D({
             new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: theme === "light" ? 0.55 : 0.35 })
           );
           planetsGroup.add(orbitLine);
-          const size = Math.max(0.1, planetDrawRadius(pl.diameterKm) / 80);
-          const mesh = new THREE.Mesh(
+          const isEarth = pl.name === "Terra";
+          const size = Math.max(0.09, planetDrawRadius(pl.diameterKm) / 55);
+          const mesh = isEarth ? earth : new THREE.Mesh(
             new THREE.SphereGeometry(size, 20, 20),
             new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.65 })
           );
-          planetsGroup.add(mesh);
+          if (!isEarth) planetsGroup.add(mesh);
           let ring: InstanceType<typeof THREE.Mesh> | undefined;
           if (pl.name === "Saturno") {
             ring = new THREE.Mesh(
@@ -265,7 +269,7 @@ export function Radar3D({
           const labelWidth = Math.min(0.85, Math.max(0.48, radius * 0.42));
           label.scale.set(labelWidth, labelWidth * 0.275, 1);
           planetsGroup.add(label);
-          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.3 + (index % 4) * 0.3 });
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.3 + (index % 4) * 0.3, isEarth });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -286,12 +290,13 @@ export function Radar3D({
         });
         const rockMaterial = new THREE.MeshStandardMaterial({ color: 0x9a8a7a, roughness: 0.95, flatShading: true });
         const hazardMaterial = new THREE.MeshStandardMaterial({ color: 0xa87a72, roughness: 0.95, flatShading: true, emissive: 0x4a0f18, emissiveIntensity: 0.7 });
-        const orbitMaterial = new THREE.LineBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.16 });
-        const hazardOrbitMaterial = new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.22 });
+        const orbitMaterial = new THREE.LineBasicMaterial({ color: theme === "light" ? 0x0369a1 : 0x7dd3fc, transparent: true, opacity: theme === "light" ? 0.55 : 0.35 });
+        const hazardOrbitMaterial = new THREE.LineBasicMaterial({ color: 0xfb7185, transparent: true, opacity: theme === "light" ? 0.65 : 0.45 });
 
         type Body = {
           mesh: InstanceType<typeof THREE.Mesh>;
-          orbit: ReturnType<typeof orbitFor>;
+          trajectory: InstanceType<typeof THREE.Line>;
+          flyby: Flyby;
           approachMs: number;
           spin: number;
           baseScale: number;
@@ -311,21 +316,17 @@ export function Radar3D({
               (child as any).geometry.dispose();
             }
           }
-          stateRef.current.points.forEach(({ item, x, y }) => {
-            const angle = Math.atan2(y - 200, x - 200);
-            const radius = Math.hypot(x - 200, y - 200) / 46;
-            const orbit = orbitFor(item.id, Math.max(radius, 0.8), angle);
-            // Linha da órbita inclinada completa.
-            const orbitPts: InstanceType<typeof THREE.Vector3>[] = [];
-            const period = 3 + orbit.radius * 1.6;
-            for (let i = 0; i <= 48; i++) {
-              const p = orbitPosition(orbit, (i / 48) * period);
-              orbitPts.push(new THREE.Vector3(p.x, p.y, p.z));
-            }
-            group.add(new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints(orbitPts),
+          stateRef.current.points.forEach(({ item }) => {
+            const flyby = flybyFor(item.id, item.distanceKm / LUNAR_DISTANCE_KM);
+            // Trajetória aberta esquemática (segmento, nunca órbita
+            // fechada): posições recalculadas a cada frame junto à Terra.
+            const trajectory = new THREE.Line(
+              new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(), new THREE.Vector3(),
+              ]),
               item.hazardous ? hazardOrbitMaterial : orbitMaterial
-            ));
+            );
+            group.add(trajectory);
             const diameterM = ((item.diameterMinKm + item.diameterMaxKm) / 2) * 1000;
             const baseScale = 0.045 + Math.min(0.085, Math.log10(Math.max(diameterM, 5)) * 0.032);
             const mesh = new THREE.Mesh(
@@ -338,7 +339,7 @@ export function Radar3D({
             mesh.userData.item = item;
             group.add(mesh);
             pickables.push(mesh);
-            bodies.push({ mesh, orbit, approachMs: item.approachAt.getTime(), spin: 0.2 + hashSeed(item.id + ":spin") * 0.8, baseScale });
+            bodies.push({ mesh, trajectory, flyby, approachMs: item.approachAt.getTime(), spin: 0.2 + hashSeed(item.id + ":spin") * 0.8, baseScale });
           });
         };
         buildPoints();
@@ -407,24 +408,38 @@ export function Radar3D({
           }
           const startMs = Math.min(...stateRef.current.points.map((p) => p.item.approachAt.getTime()), Date.now());
           const simMs = startMs + simDay * 86400000;
+          // Planetas orbitam o Sol; Terra idem. Interruptor esconde só
+          // os outros planetas (Sol e Terra sempre visíveis).
+          let earthPos = { x: 0, y: 0, z: 0 };
+          for (const body of planetBodies) {
+            const visible = body.isEarth || stateRef.current.showPlanets;
+            body.object.visible = visible;
+            body.label.visible = visible;
+            body.orbitLine.visible = visible;
+            if (body.ring) body.ring.visible = visible;
+            const a = body.angle + (simDay / body.periodDays) * Math.PI * 2;
+            const x = Math.cos(a) * body.radius;
+            const z = Math.sin(a) * body.radius;
+            body.object.position.set(x, 0, z);
+            body.label.position.set(x * 0.94, body.labelLift, z * 0.94);
+            if (body.ring) body.ring.position.set(x, 0, z);
+            if (body.isEarth) earthPos = { x, y: 0, z };
+            if (!reduced && !body.isEarth) body.object.rotation.y += 0.004;
+          }
+          // Asteroides junto à Terra na passagem (flyby esquemático).
           for (const body of bodies) {
-            const p = orbitPosition(body.orbit, (simMs - body.approachMs) / 86400000);
-            body.mesh.position.set(p.x, p.y, p.z);
+            const dtDays = (simMs - body.approachMs) / 86400000;
+            const p = flybyPosition(body.flyby, dtDays);
+            body.mesh.position.set(earthPos.x + p.x, p.y, earthPos.z + p.z);
+            const before = flybyPosition(body.flyby, dtDays - 1.2);
+            const after = flybyPosition(body.flyby, dtDays + 1.2);
+            const positions = body.trajectory.geometry.attributes.position;
+            positions.setXYZ(0, earthPos.x + before.x, before.y, earthPos.z + before.z);
+            positions.setXYZ(1, earthPos.x + after.x, after.y, earthPos.z + after.z);
+            positions.needsUpdate = true;
             if (!reduced) {
               body.mesh.rotation.y += 0.003 * body.spin;
               body.mesh.rotation.x += 0.0012 * body.spin;
-            }
-          }
-          planetsGroup.visible = stateRef.current.showPlanets;
-          if (planetsGroup.visible) {
-            for (const body of planetBodies) {
-              const a = body.angle + (simDay / body.periodDays) * Math.PI * 2;
-              const x = Math.cos(a) * body.radius;
-              const z = Math.sin(a) * body.radius;
-              body.mesh.position.set(x, 0, z);
-              body.label.position.set(x * 0.94, body.labelLift, z * 0.94);
-              if (body.ring) body.ring.position.set(x, 0, z);
-              if (!reduced) body.mesh.rotation.y += 0.004;
             }
           }
           if (!onScreen || document.hidden) return; // fora da tela: nao renderiza
@@ -539,11 +554,9 @@ export function Radar3D({
           {t("showPlanets")}
         </label>
       </div>
-      {showPlanets && (
-        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 2px 0" }}>
-          {t("planetsNote")}
-        </p>
-      )}
+      <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 2px 0" }}>
+        {t("planetsNote")}
+      </p>
     </div>
   );
 }

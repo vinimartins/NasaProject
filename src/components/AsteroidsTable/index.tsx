@@ -250,7 +250,7 @@ export function AsteroidsTable() {
                 const y = 200 + Math.sin(angle) * orbitR;
                 const r = planetDrawRadius(pl.diameterKm);
                 const isSel = planet?.name === pl.name;
-                const label = planetLabelPosition(pl, "scale");
+                const label = planetLabelPosition(pl);
                 return (
                   <g key={pl.name}>
                     <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth={isSel ? 2.5 : 1.4} style={isSel ? { stroke: "var(--accent)" } : undefined} />
@@ -276,28 +276,8 @@ export function AsteroidsTable() {
             <Radar3D points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onFallback={() => setRadar3d(false)} watch={watch} />
           ) : (
           <svg viewBox="-24 -24 448 448" role="img" aria-label={t("radarAria")}>
-            {/* Planetas também no 2D (antes só no 3D): mesma régua log da vista Planetas. */}
-            {PLANETS.filter((pl) => pl.name !== "Terra").map((pl) => {
-              const orbitR = planetOrbitRadius(pl.au);
-              const angle = planetAngle(pl, now);
-              const x = 200 + Math.cos(angle) * orbitR;
-              const y = 200 + Math.sin(angle) * orbitR;
-              const r = Math.max(planetDrawRadius(pl.diameterKm), 5.5);
-              const label = planetLabelPosition(pl, "radar");
-              return (
-                <g key={`radar2d-${pl.name}`}>
-                  <circle className="svg-orbit" cx="200" cy="200" r={orbitR} strokeWidth="1.3" />
-                  {pl.name === "Saturno" && <ellipse cx={x} cy={y} rx={r * 1.9} ry={r * 0.55} fill="none" stroke="#c9a86a" strokeWidth="2" opacity="0.9" />}
-                  <circle cx={x} cy={y} r={r} fill={pl.color} stroke="var(--svg-label-stroke)" strokeWidth="1.5">
-                    <title>{`${planetName(pl, lang)} · ${fmt(pl.au, 2)} UA`}</title>
-                  </circle>
-                  <text className="svg-label" fontSize="12" textAnchor="middle"
-                    dominantBaseline="middle" x={label.x} y={label.y}>
-                    {planetName(pl, lang)}
-                  </text>
-                </g>
-              );
-            })}
+            {/* 2D é gráfico centrado na Terra (distância de passagem):
+                sem planetas orbitando a Terra — isso seria errado. */}
             {RADAR_RINGS.map((lunar) => {
               const radius = radarRadius(lunar);
               return (
