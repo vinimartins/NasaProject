@@ -4,6 +4,7 @@ import {
   distanceMillionKm,
   planetAngle,
   planetDrawRadius,
+  planetName,
   planetOrbitRadius,
 } from "./planets";
 
@@ -32,5 +33,16 @@ describe("planetas em escala", () => {
     const b = planetAngle(earth, Date.UTC(2026, 11, 21));
     expect(Number.isFinite(a)).toBe(true);
     expect(b).not.toBeCloseTo(a);
+  });
+});
+
+describe("planetName PT/EN", () => {
+  it("todos os planetas têm nome nos dois idiomas", () => {
+    PLANETS.forEach((p) => {
+      expect(planetName(p, "pt")).toBe(p.name);
+      expect(planetName(p, "en")).toBe(p.nameEn);
+      expect(p.nameEn.length).toBeGreaterThan(2);
+    });
+    expect(planetName(PLANETS[2], "en")).toBe("Earth");
   });
 });

@@ -67,10 +67,10 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
   overflow: hidden;
   padding: 1.1rem 1.25rem;
   border-radius: 18px;
-  border: 1px solid rgba(110, 231, 255, 0.45);
-  background: linear-gradient(135deg, rgba(14, 42, 92, 0.88), rgba(4, 10, 32, 0.92));
-  box-shadow: 0 0 32px rgba(56, 189, 248, 0.22);
-  color: #eaf2ff;
+  border: 1px solid var(--border-strong);
+  background: var(--featured-grad);
+  box-shadow: var(--shadow);
+  color: var(--text-title);
 
   .kicker {
     margin: 0;
@@ -78,7 +78,7 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
     letter-spacing: 0.14em;
     font-size: 0.72rem;
     font-weight: 800;
-    color: #6ee7ff;
+    color: var(--accent);
   }
   h2 {
     margin: 0.3rem 0 0.2rem;
@@ -87,7 +87,7 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
   }
   .when {
     margin: 0;
-    color: #c9d4f2;
+    color: var(--text-body);
   }
   .grid {
     display: flex;
@@ -117,23 +117,23 @@ const Wrap = styled.article.attrs({ "data-pointer-surface": "card" })`
   .countdown {
     font-size: clamp(1.6rem, 5vw, 2.6rem);
     font-variant-numeric: tabular-nums;
-    color: #fff;
+    color: var(--text-title);
     line-height: 1;
   }
   .label {
     display: block;
     margin-top: 0.3rem;
     font-size: 0.8rem;
-    color: #c9d4f2;
+    color: var(--text-muted);
   }
   .fact strong {
     font-size: 1.25rem;
-    color: #6ee7ff;
+    color: var(--accent);
   }
   .source {
     margin: 0.9rem 0 0;
     font-size: 0.8rem;
-    color: #93a7d4;
+    color: var(--text-muted);
   }
 `;
 
@@ -147,7 +147,7 @@ export function FeaturedPassage() {
   if (!isFeaturedActive(now)) return null;
 
   return (
-    <Wrap aria-label="Destaque: passagem do asteroide 2026 YV">
+    <Wrap aria-label={t("featuredAria")}>
       <p className="kicker">{t("featuredKicker")}</p>
       <h2>{t("featuredTitle")}</h2>
       <p className="when">

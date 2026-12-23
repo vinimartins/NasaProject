@@ -4,7 +4,7 @@ import { usePrefs } from "../../preferences";
 const btn = (active: boolean): React.CSSProperties => ({
   border: "1px solid var(--border-strong)",
   background: active ? "var(--accent)" : "transparent",
-  color: active ? "#fff" : "var(--text-body)",
+  color: active ? "var(--panel-strong)" : "var(--text-body)",
   borderRadius: 999, padding: "4px 12px", cursor: "pointer",
   fontSize: 13, fontWeight: 700,
 });
@@ -27,7 +27,7 @@ export function Header() {
         <p className="eyebrow">{t("liveData")}</p>
         <h1>Near-Earth Asteroids Tracker</h1>
         <span className="lede">{t("lede")}</span>
-        <div className="meta" aria-label="Resumo do projeto">
+        <div className="meta" aria-label={t("projectSummary")}>
           <span>React + TypeScript</span>
           <span>{t("interactiveRadar")}</span>
           <span>{t("orbitalDetails")}</span>

@@ -17,27 +17,60 @@ export const GlobalStyle = createGlobalStyle`
     --green: #5eeaa0;
     --radius: 1.25rem;
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+    --panel-grad: linear-gradient(160deg, rgba(24, 35, 78, 0.72), var(--panel));
+    --card-grad: linear-gradient(165deg, rgba(26, 38, 84, 0.66), var(--panel));
+    --featured-grad: linear-gradient(135deg, rgba(14, 42, 92, 0.88), rgba(4, 10, 32, 0.92));
+    --input-bg: rgba(5, 9, 28, 0.72);
+    --chip-bg: rgba(255, 255, 255, 0.045);
+    --button-bg: rgba(255, 255, 255, 0.05);
+    --button-active-bg: rgba(110, 231, 255, 0.18);
+    --sheet-bg: rgba(8, 14, 38, 0.97);
+    --tooltip-bg: rgba(4, 8, 24, 0.94);
+    --badge-danger-text: #ffe0e6; --badge-danger-bg: rgba(255, 107, 129, 0.2);
+    --badge-ok-text: #c9f7dc; --badge-ok-bg: rgba(74, 222, 128, 0.15);
+    --title-grad: linear-gradient(92deg, #ffffff 20%, #bfefff 58%, var(--accent-2));
+    --svg-label: #dbe7ff; --svg-label-stroke: #040612;
+    --orbit-line: rgba(148, 184, 255, 0.32);
   }
 
   :root[data-theme="light"] {
-    --background: #eef2fb;
-    --panel: rgba(255, 255, 255, 0.86);
+    --background: #e8eefc;
+    --panel: rgba(255, 255, 255, 0.88);
     --panel-strong: #ffffff;
-    --panel-soft: rgba(37, 99, 235, 0.07);
-    --border: rgba(30, 64, 175, 0.22);
-    --border-strong: rgba(2, 132, 199, 0.55);
-    --text-title: #0b1533;
-    --text-body: #27355e;
-    --text-muted: #4b5a85;
+    --panel-soft: rgba(79, 70, 229, 0.07);
+    --border: rgba(67, 56, 202, 0.2);
+    --border-strong: rgba(2, 132, 199, 0.6);
+    --text-title: #101a3d;
+    --text-body: #2b3866;
+    --text-muted: #55639a;
     --accent: #0369a1;
     --accent-2: #6d28d9;
     --danger: #be123c;
     --green: #047857;
     --shadow: 0 10px 30px rgba(30, 64, 175, 0.14);
+    --panel-grad: linear-gradient(160deg, #ffffff, var(--panel));
+    --card-grad: linear-gradient(165deg, #ffffff, var(--panel));
+    --featured-grad: linear-gradient(135deg, #e0ecff, #ffffff);
+    --input-bg: #ffffff;
+    --chip-bg: rgba(37, 99, 235, 0.06);
+    --button-bg: rgba(37, 99, 235, 0.05);
+    --button-active-bg: rgba(2, 132, 199, 0.16);
+    --sheet-bg: rgba(255, 255, 255, 0.98);
+    --tooltip-bg: rgba(255, 255, 255, 0.97);
+    --badge-danger-text: #881337; --badge-danger-bg: rgba(225, 29, 72, 0.12);
+    --badge-ok-text: #065f46; --badge-ok-bg: rgba(5, 150, 105, 0.12);
+    --title-grad: linear-gradient(92deg, #0b1533 20%, #0369a1 58%, var(--accent-2));
+    --svg-label: #1e3a8a; --svg-label-stroke: #ffffff;
+    --orbit-line: rgba(30, 64, 175, 0.35);
   }
-  :root[data-theme="light"] .stellar-bg { opacity: 0.14; }
+  :root[data-theme="light"] .stellar-bg { opacity: 0.1; }
   :root[data-theme="light"] body {
-    background: linear-gradient(180deg, #f4f7ff 0%, var(--background) 46%, #e2e9fa 100%);
+    background:
+      radial-gradient(46rem 32rem at 6% -10%, rgba(167, 139, 250, 0.38), transparent 62%),
+      radial-gradient(40rem 28rem at 98% 0%, rgba(56, 189, 248, 0.34), transparent 60%),
+      radial-gradient(34rem 26rem at 50% 108%, rgba(110, 231, 255, 0.22), transparent 62%),
+      linear-gradient(180deg, #f2f6ff 0%, var(--background) 42%, #dfe8fb 100%);
+    background-attachment: fixed;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
   html { scroll-behavior: smooth; }

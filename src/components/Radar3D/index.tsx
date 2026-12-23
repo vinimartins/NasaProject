@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius, watchWindow } from "../../domain/asteroids";
 import { hashSeed, orbitFor, orbitPosition } from "./orbit";
-import { PLANETS, planetAngle, planetDrawRadius, planetOrbitRadius } from "../../domain/planets";
+import { PLANETS, planetAngle, planetDrawRadius, planetName, planetOrbitRadius } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
 
 /**
@@ -29,7 +29,7 @@ export function Radar3D({
   onFallback: () => void;
   watch?: WatchRequest | null;
 }) {
-  const { t } = usePrefs();
+  const { t, lang, theme } = usePrefs();
   const hostRef = useRef<HTMLDivElement>(null);
   const buildRef = useRef<(() => void) | null>(null);
   const [failed, setFailed] = useState(false);
@@ -60,7 +60,7 @@ export function Radar3D({
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, window.innerWidth < 560 ? 1 : 1.25));
         host.appendChild(renderer.domElement);
         renderer.domElement.style.touchAction = "pan-y";
-        renderer.domElement.setAttribute("aria-label", "Radar 3D: arraste para girar, clique num asteroide");
+        renderer.domElement.setAttribute("aria-label", t("radar3dAria"));
 
         const scene = new THREE.Scene();
         const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 100);
@@ -208,24 +208,31 @@ export function Radar3D({
         // centro; os outros 7 dão dimensão. Interruptor na UI.
         const planetsGroup = new THREE.Group();
         scene.add(planetsGroup);
-        const makeLabel = (text: string, color: string) => {
+        const makeLabel = (text: string) => {
           const c = document.createElement("canvas");
-          c.width = 256; c.height = 64;
+          c.width = 320; c.height = 88;
           const g = c.getContext("2d")!;
-          g.font = "700 30px system-ui, sans-serif";
+          g.font = "800 44px system-ui, sans-serif";
+          const w = Math.min(312, g.measureText(text).width + 44);
+          const x = (320 - w) / 2;
+          g.beginPath();
+          g.roundRect(x, 10, w, 68, 34);
+          g.fillStyle = theme === "light" ? "rgba(255,255,255,.92)" : "rgba(4,8,24,.88)";
+          g.fill();
+          g.strokeStyle = theme === "light" ? "rgba(30,64,175,.55)" : "rgba(148,184,255,.6)";
+          g.lineWidth = 3;
+          g.stroke();
           g.textAlign = "center"; g.textBaseline = "middle";
-          g.strokeStyle = "rgba(4,6,18,.9)"; g.lineWidth = 7;
-          g.strokeText(text, 128, 32);
-          g.fillStyle = color;
-          g.fillText(text, 128, 32);
+          g.fillStyle = theme === "light" ? "#101a3d" : "#eaf2ff";
+          g.fillText(text, 160, 46);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
           const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
-          sprite.scale.set(0.66, 0.165, 1);
+          sprite.scale.set(1.15, 0.316, 1);
           return sprite;
         };
-        const planetBodies: { mesh: InstanceType<typeof THREE.Mesh>; label: InstanceType<typeof THREE.Sprite>; ring?: InstanceType<typeof THREE.Mesh>; radius: number; angle: number; periodDays: number }[] = [];
-        PLANETS.filter((pl) => pl.name !== "Terra").forEach((pl) => {
+        const planetBodies: { mesh: InstanceType<typeof THREE.Mesh>; label: InstanceType<typeof THREE.Sprite>; ring?: InstanceType<typeof THREE.Mesh>; radius: number; angle: number; periodDays: number; labelLift: number }[] = [];
+        PLANETS.filter((pl) => pl.name !== "Terra").forEach((pl, index) => {
           const radius = planetOrbitRadius(pl.au) / 46;
           const pts: InstanceType<typeof THREE.Vector3>[] = [];
           for (let i = 0; i <= 72; i++) {
@@ -237,7 +244,7 @@ export function Radar3D({
             new THREE.LineBasicMaterial({ color: new THREE.Color(pl.color), transparent: true, opacity: 0.18 })
           );
           planetsGroup.add(orbitLine);
-          const size = Math.max(0.07, planetDrawRadius(pl.diameterKm) / 90);
+          const size = Math.max(0.1, planetDrawRadius(pl.diameterKm) / 80);
           const mesh = new THREE.Mesh(
             new THREE.SphereGeometry(size, 20, 20),
             new THREE.MeshStandardMaterial({ color: new THREE.Color(pl.color), roughness: 0.65 })
@@ -252,9 +259,9 @@ export function Radar3D({
             ring.rotation.x = Math.PI / 2.4;
             planetsGroup.add(ring);
           }
-          const label = makeLabel(`${pl.name} · ${pl.au.toFixed(pl.au < 10 ? 2 : 1).replace(".", ",")} UA`, pl.color);
+          const label = makeLabel(planetName(pl, lang));
           planetsGroup.add(label);
-          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays });
+          planetBodies.push({ mesh, label, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: 0.34 + (index % 3) * 0.3 });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -411,7 +418,7 @@ export function Radar3D({
               const x = Math.cos(a) * body.radius;
               const z = Math.sin(a) * body.radius;
               body.mesh.position.set(x, 0, z);
-              body.label.position.set(x, 0.24, z);
+              body.label.position.set(x * 1.12, body.labelLift, z * 1.12);
               if (body.ring) body.ring.position.set(x, 0, z);
               if (!reduced) body.mesh.rotation.y += 0.004;
             }
@@ -445,7 +452,7 @@ export function Radar3D({
       cleanup();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [lang, theme]);
 
   useEffect(() => { buildRef.current?.(); }, [points, selectedId]);
 
@@ -479,8 +486,8 @@ export function Radar3D({
   if (failed) {
     return (
       <div>
-        <p>Seu navegador não abriu o 3D aqui.</p>
-        <button type="button" onClick={onFallback}>Usar radar 2D</button>
+        <p>{t("no3d")}</p>
+        <button type="button" onClick={onFallback}>{t("use2d")}</button>
       </div>
     );
   }
@@ -497,10 +504,10 @@ export function Radar3D({
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
-          aria-label={playing ? "Pausar tempo da semana" : "Reproduzir tempo da semana"}
+          aria-label={playing ? t("pauseWeek") : t("playWeek")}
           style={{
-            border: "1px solid rgba(125,211,252,.5)", background: "rgba(14,116,233,.18)",
-            color: "#e0f2fe", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13,
+            border: "1px solid var(--border-strong)", background: "var(--button-active-bg)",
+            color: "var(--text-title)", borderRadius: 999, padding: "5px 14px", cursor: "pointer", fontSize: 13, fontWeight: 700,
           }}
         >
           {playing ? t("pause") : t("play")}
@@ -511,14 +518,14 @@ export function Radar3D({
           max={7}
           step={0.01}
           value={day}
-          aria-label="Tempo simulado da semana"
+          aria-label={t("simTime")}
           onChange={(e) => { setPlaying(false); setDay(Number(e.target.value)); }}
           style={{ flex: "1 1 140px", minWidth: 0, accentColor: "#38bdf8" }}
         />
-        <span style={{ fontSize: 12.5, color: "#bae6fd", whiteSpace: "nowrap" }}>
-          {formatDateTime(simDate)}
+        <span style={{ fontSize: 12.5, color: "var(--text-body)", whiteSpace: "nowrap" }}>
+          {formatDateTime(simDate, lang)}
         </span>
-        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "#e0f2fe", cursor: "pointer" }}>
+        <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, color: "var(--text-body)", cursor: "pointer" }}>
           <input
             type="checkbox"
             checked={showPlanets}
@@ -529,7 +536,7 @@ export function Radar3D({
         </label>
       </div>
       {showPlanets && (
-        <p style={{ fontSize: 12, color: "#aebfe8", margin: "4px 2px 0" }}>
+        <p style={{ fontSize: 12, color: "var(--text-muted)", margin: "4px 2px 0" }}>
           {t("planetsNote")}
         </p>
       )}

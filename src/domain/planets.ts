@@ -1,5 +1,6 @@
 export interface Planet {
   name: string;
+  nameEn: string;
   /** Distância média ao Sol em unidades astronômicas (UA). */
   au: number;
   diameterKm: number;
@@ -14,14 +15,14 @@ export const EARTH_DIAMETER_KM = 12_742;
 
 /** Dados orbitais médios (NASA Planetary Fact Sheet). */
 export const PLANETS: Planet[] = [
-  { name: "Mercúrio", au: 0.387, diameterKm: 4_879, periodDays: 88, color: "#b8a89a", meanLongitudeJ2000: 252.25 },
-  { name: "Vênus", au: 0.723, diameterKm: 12_104, periodDays: 224.7, color: "#e8c47a", meanLongitudeJ2000: 181.98 },
-  { name: "Terra", au: 1, diameterKm: EARTH_DIAMETER_KM, periodDays: 365.25, color: "#38bdf8", meanLongitudeJ2000: 100.46 },
-  { name: "Marte", au: 1.524, diameterKm: 6_779, periodDays: 687, color: "#e07a4f", meanLongitudeJ2000: 355.45 },
-  { name: "Júpiter", au: 5.203, diameterKm: 139_820, periodDays: 4_331, color: "#d8b48f", meanLongitudeJ2000: 34.4 },
-  { name: "Saturno", au: 9.537, diameterKm: 116_460, periodDays: 10_747, color: "#e6d3a3", meanLongitudeJ2000: 49.94 },
-  { name: "Urano", au: 19.19, diameterKm: 50_724, periodDays: 30_589, color: "#8fd8dd", meanLongitudeJ2000: 313.23 },
-  { name: "Netuno", au: 30.07, diameterKm: 49_244, periodDays: 59_800, color: "#6f8dff", meanLongitudeJ2000: 304.88 },
+  { name: "Mercúrio", nameEn: "Mercury", au: 0.387, diameterKm: 4_879, periodDays: 88, color: "#b8a89a", meanLongitudeJ2000: 252.25 },
+  { name: "Vênus", nameEn: "Venus", au: 0.723, diameterKm: 12_104, periodDays: 224.7, color: "#e8c47a", meanLongitudeJ2000: 181.98 },
+  { name: "Terra", nameEn: "Earth", au: 1, diameterKm: EARTH_DIAMETER_KM, periodDays: 365.25, color: "#38bdf8", meanLongitudeJ2000: 100.46 },
+  { name: "Marte", nameEn: "Mars", au: 1.524, diameterKm: 6_779, periodDays: 687, color: "#e07a4f", meanLongitudeJ2000: 355.45 },
+  { name: "Júpiter", nameEn: "Jupiter", au: 5.203, diameterKm: 139_820, periodDays: 4_331, color: "#d8b48f", meanLongitudeJ2000: 34.4 },
+  { name: "Saturno", nameEn: "Saturn", au: 9.537, diameterKm: 116_460, periodDays: 10_747, color: "#e6d3a3", meanLongitudeJ2000: 49.94 },
+  { name: "Urano", nameEn: "Uranus", au: 19.19, diameterKm: 50_724, periodDays: 30_589, color: "#8fd8dd", meanLongitudeJ2000: 313.23 },
+  { name: "Netuno", nameEn: "Neptune", au: 30.07, diameterKm: 49_244, periodDays: 59_800, color: "#6f8dff", meanLongitudeJ2000: 304.88 },
 ];
 
 /**
@@ -53,4 +54,9 @@ export function planetAngle(planet: Planet, nowMs: number): number {
   const daysSinceJ2000 = (nowMs - Date.UTC(2000, 0, 1, 12)) / 86400000;
   const longitude = planet.meanLongitudeJ2000 + (360 / planet.periodDays) * daysSinceJ2000;
   return ((longitude % 360) * Math.PI) / 180 - Math.PI / 2;
+}
+
+/** Nome do planeta no idioma da UI (domínio guarda PT e EN). */
+export function planetName(planet: Planet, lang: "pt" | "en"): string {
+  return lang === "en" ? planet.nameEn : planet.name;
 }
