@@ -57,7 +57,7 @@ export const RadarWrap = styled(Panel)`
   circle.point-hit { cursor: pointer; outline: none; }
   .svg-label {
     fill: var(--svg-label); stroke: var(--svg-label-stroke);
-    stroke-width: 3.5; paint-order: stroke; font-weight: 700;
+    stroke-width: 5; paint-order: stroke; stroke-linejoin: round; font-weight: 700;
   }
   .svg-orbit { fill: none; stroke: var(--orbit-line); stroke-dasharray: 4 5; stroke-width: 1.6; }
   circle.point-hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
@@ -80,7 +80,7 @@ export const RadarWrap = styled(Panel)`
   .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
   .planet-detail {
     position: relative; display: grid; gap: 0.3rem; text-align: left;
-    width: min(100%, 760px); margin: 0.6rem 0; padding: 0.9rem 1rem;
+    width: min(100%, 960px); margin: 0.6rem auto; padding: 0.9rem 1rem;
     background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 1rem;
     color: var(--text-body); font-size: 0.9rem; line-height: 1.5;
   }

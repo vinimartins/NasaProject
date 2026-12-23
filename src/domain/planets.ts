@@ -146,9 +146,12 @@ export function planetLabelPosition(
 export function planetLabelPositions(nowMs: number): Map<string, { x: number; y: number }> {
   const { width: w, height: h } = PLANET_LABEL_BOX;
   const clampX = (v: number) => Math.min(SCALE_VIEWBOX.width - w / 2 - 2, Math.max(w / 2 + 2, v));
-  const clampY = (v: number) => Math.min(SCALE_VIEWBOX.height - h / 2 - 2, Math.max(h / 2 + 2, v));
+  const clampY = (v: number) => Math.min(SCALE_VIEWBOX.height - 20, Math.max(16, v));
   const bodies = PLANETS.map((p) => planetPosition(p, nowMs));
-  const placed: { x: number; y: number }[] = [];
+  // Rótulo do Sol já ocupa o centro: Mercúrio não pode cair sobre ele.
+  const placed: { x: number; y: number }[] = [
+    { x: SCALE_CENTER.x, y: SCALE_CENTER.y + bodyDrawRadius(SUN_DIAMETER_KM) + 15 },
+  ];
   const result = new Map<string, { x: number; y: number }>();
   // Internos primeiro (região apertada); candidatos em anéis ao redor
   // do planeta, do mais perto ao mais longe — primeiro sem colisão vence.
