@@ -89,20 +89,33 @@ export function planetAngle(planet: Planet, nowMs: number): number {
 }
 
 /** Caixa reservada ao rótulo em duas linhas (nome + UA) no viewBox. */
-export const PLANET_LABEL_BOX = { width: 84, height: 34 } as const;
+export const PLANET_LABEL_BOX = { width: 76, height: 32 } as const;
 
-/** Posição desenhada do planeta na vista em escala (centro 200,200). */
+/**
+ * Vista em escala larga (800×400): projeção inclinada do sistema —
+ * órbitas elípticas (rx = 1,9×ry) para a cena ocupar toda a largura
+ * em telas grandes sem virar um quadrado gigante. Distâncias e
+ * tamanhos seguem a escala log declarada; só a projeção é inclinada.
+ */
+export const SCALE_CENTER = { x: 400, y: 200 } as const;
+export const SCALE_X = 1.9;
+export const SCALE_VIEWBOX = { width: 800, height: 400 } as const;
+
+/** Posição desenhada do planeta na vista em escala larga. */
 export function planetPosition(planet: Planet, nowMs: number): { x: number; y: number } {
   const angle = planetAngle(planet, nowMs);
   const orbitR = planetOrbitRadius(planet.au);
-  return { x: 200 + Math.cos(angle) * orbitR, y: 200 + Math.sin(angle) * orbitR };
+  return {
+    x: SCALE_CENTER.x + Math.cos(angle) * orbitR * SCALE_X,
+    y: SCALE_CENTER.y + Math.sin(angle) * orbitR,
+  };
 }
 
 /**
  * Rótulo ancorado NO planeta (não num ângulo fixo da órbita — isso
  * fazia "Netuno" aparecer junto a Saturno). Deslocamento radial para
  * fora + tangencial alternado por índice para vizinhos não colidirem,
- * clampado ao viewBox -32..432; a linha-guia liga rótulo e planeta.
+ * clampado ao viewBox 800×400; a linha-guia liga rótulo e planeta.
  */
 export function planetLabelPosition(
   planet: Planet,
@@ -111,14 +124,57 @@ export function planetLabelPosition(
   const index = PLANETS.findIndex((p) => p.name === planet.name);
   const angle = planetAngle(planet, nowMs);
   const pos = planetPosition(planet, nowMs);
-  const radial = 26 + planetDrawRadius(planet.diameterKm);
+  const radial = 24 + planetDrawRadius(planet.diameterKm);
   const tangent = (index % 2 === 0 ? 1 : -1) * 14;
-  const clamp = (value: number, half: number) =>
-    Math.min(432 - half - 2, Math.max(-32 + half + 2, value));
+  const clampX = (value: number) =>
+    Math.min(SCALE_VIEWBOX.width - PLANET_LABEL_BOX.width / 2 - 2, Math.max(PLANET_LABEL_BOX.width / 2 + 2, value));
+  const clampY = (value: number) =>
+    Math.min(SCALE_VIEWBOX.height - PLANET_LABEL_BOX.height / 2 - 2, Math.max(PLANET_LABEL_BOX.height / 2 + 2, value));
   return {
-    x: clamp(pos.x + Math.cos(angle) * radial - Math.sin(angle) * tangent, PLANET_LABEL_BOX.width / 2),
-    y: clamp(pos.y + Math.sin(angle) * radial + Math.cos(angle) * tangent, PLANET_LABEL_BOX.height / 2),
+    x: clampX(pos.x + Math.cos(angle) * radial * 1.5 - Math.sin(angle) * tangent),
+    y: clampY(pos.y + Math.sin(angle) * radial + Math.cos(angle) * tangent),
   };
+}
+
+/**
+ * Anti-colisão de rótulos: parte do rótulo ancorado e relaxa as
+ * caixas (nome+UA) até nenhuma sobrepor outra nem cobrir outro
+ * planeta/Sol — Vênus/Marte colidiam e Saturno lia como Netuno.
+ * Determinístico (mesma data, mesmo layout), com mola fraca para o
+ * rótulo continuar junto ao próprio planeta (linha-guia curta).
+ */
+export function planetLabelPositions(nowMs: number): Map<string, { x: number; y: number }> {
+  const { width: w, height: h } = PLANET_LABEL_BOX;
+  const clampX = (v: number) => Math.min(SCALE_VIEWBOX.width - w / 2 - 2, Math.max(w / 2 + 2, v));
+  const clampY = (v: number) => Math.min(SCALE_VIEWBOX.height - h / 2 - 2, Math.max(h / 2 + 2, v));
+  const bodies = PLANETS.map((p) => planetPosition(p, nowMs));
+  const placed: { x: number; y: number }[] = [];
+  const result = new Map<string, { x: number; y: number }>();
+  // Internos primeiro (região apertada); candidatos em anéis ao redor
+  // do planeta, do mais perto ao mais longe — primeiro sem colisão vence.
+  const order = PLANETS.map((p, i) => ({ p, i })).sort((a, b) => a.p.au - b.p.au);
+  for (const { p, i } of order) {
+    const pos = bodies[i];
+    const anchor = planetLabelPosition(p, nowMs);
+    const candidates: { x: number; y: number }[] = [anchor];
+    for (const radius of [36, 54, 74, 96, 120]) {
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        candidates.push({
+          x: clampX(pos.x + Math.cos(a) * radius * 1.35),
+          y: clampY(pos.y + Math.sin(a) * radius),
+        });
+      }
+    }
+    const collides = (c: { x: number; y: number }) =>
+      placed.some((o) => Math.abs(c.x - o.x) < w + 2 && Math.abs(c.y - o.y) < h + 2) ||
+      bodies.some((b, j) => j !== i && Math.abs(c.x - b.x) < w / 2 + 4 && Math.abs(c.y - b.y) < h / 2 + 4) ||
+      (Math.abs(c.x - SCALE_CENTER.x) < w / 2 + 4 && Math.abs(c.y - SCALE_CENTER.y) < h / 2 + 4);
+    const chosen = candidates.find((c) => !collides(c)) ?? anchor;
+    placed.push(chosen);
+    result.set(p.name, chosen);
+  }
+  return result;
 }
 
 /** Nome do planeta no idioma da UI (domínio guarda PT e EN). */

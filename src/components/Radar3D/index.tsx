@@ -22,12 +22,15 @@ export interface WatchRequest {
 
 export function Radar3D({
   points,
+  windowStartMs,
   selectedId,
   onSelect,
   onFallback,
   watch,
 }: {
   points: RadarPoint[];
+  /** Início fixo da janela simulada (sem filtro): filtrar não muda o relógio. */
+  windowStartMs: number;
   selectedId?: string;
   onSelect: (item: Approach) => void;
   onFallback: () => void;
@@ -44,11 +47,9 @@ export function Radar3D({
   const [playing, setPlaying] = useState(!reduced);
   const [day, setDay] = useState(0); // 0–7 dias da janela
   const [showPlanets, setShowPlanets] = useState(true);
-  const stateRef = useRef({ points, selectedId, onSelect, playing, day, showPlanets });
-  stateRef.current = { points, selectedId, onSelect, playing, day, showPlanets };
-  const times = points.map((p) => p.item.approachAt.getTime());
-  const windowStart = times.length ? Math.min(...times) : Date.now();
-  const simDate = new Date(windowStart + day * 86400000);
+  const stateRef = useRef({ points, selectedId, onSelect, playing, day, showPlanets, windowStartMs });
+  stateRef.current = { points, selectedId, onSelect, playing, day, showPlanets, windowStartMs };
+  const simDate = new Date(windowStartMs + day * 86400000);
 
   useEffect(() => {
     let disposed = false;
@@ -280,7 +281,7 @@ export function Radar3D({
           // colisão entre vizinhos, sem deslocar do planeta.
           label.scale.set(1.5, 0.375, 1);
           planetsGroup.add(label);
-          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 2) * 0.2, isEarth });
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 4) * 0.17, isEarth });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -440,7 +441,7 @@ export function Radar3D({
           } else {
             simDay = stateRef.current.day;
           }
-          const startMs = Math.min(...stateRef.current.points.map((p) => p.item.approachAt.getTime()), Date.now());
+          const startMs = stateRef.current.windowStartMs;
           const simMs = startMs + simDay * 86400000;
           // Planetas orbitam o Sol; Terra idem. Interruptor esconde só
           // os outros planetas (Sol e Terra sempre visíveis).
@@ -515,10 +516,7 @@ export function Radar3D({
   // ao instante da passagem.
   useEffect(() => {
     if (!watch) return;
-    const startMs = Math.min(
-      ...stateRef.current.points.map((p) => p.item.approachAt.getTime()),
-      watch.item.approachAt.getTime()
-    );
+    const startMs = Math.min(stateRef.current.windowStartMs, watch.item.approachAt.getTime());
     const win = watchWindow(watch.item, startMs);
     setPlaying(false);
     if (reduced || win.endDay <= win.startDay) {

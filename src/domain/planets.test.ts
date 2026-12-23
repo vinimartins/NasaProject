@@ -12,6 +12,7 @@ import {
   planetAngle,
   planetDrawRadius,
   planetLabelPosition,
+  planetLabelPositions,
   planetName,
   planetPosition,
   planetOrbitRadius,
@@ -89,12 +90,37 @@ describe("rótulos dos planetas ancorados no planeta", () => {
       for (const p of PLANETS) {
         const label = planetLabelPosition(p, now);
         const pos = planetPosition(p, now);
-        expect(label.x - box.width / 2).toBeGreaterThanOrEqual(-32);
-        expect(label.x + box.width / 2).toBeLessThanOrEqual(432);
-        expect(label.y - box.height / 2).toBeGreaterThanOrEqual(-32);
-        expect(label.y + box.height / 2).toBeLessThanOrEqual(432);
+        expect(label.x - box.width / 2).toBeGreaterThanOrEqual(0);
+        expect(label.x + box.width / 2).toBeLessThanOrEqual(800);
+        expect(label.y - box.height / 2).toBeGreaterThanOrEqual(0);
+        expect(label.y + box.height / 2).toBeLessThanOrEqual(400);
         // Ancorado: nunca do outro lado da órbita (troca Netuno/Saturno).
         expect(Math.hypot(label.x - pos.x, label.y - pos.y)).toBeLessThan(95);
+      }
+    }
+  });
+
+  it("anti-colisão: caixas não sobrepõem nem cobrem outro planeta", () => {
+    const box = PLANET_LABEL_BOX;
+    for (const now of [Date.UTC(2026, 11, 23), Date.UTC(2027, 5, 1), Date.UTC(2025, 0, 15), Date.UTC(2026, 2, 10)]) {
+      const labels = planetLabelPositions(now);
+      const entries = PLANETS.map((p) => ({ p, label: labels.get(p.name)!, pos: planetPosition(p, now) }));
+      for (let i = 0; i < entries.length; i++) {
+        // Junto ao próprio planeta (linha-guia curta).
+        expect(Math.hypot(entries[i].label.x - entries[i].pos.x, entries[i].label.y - entries[i].pos.y)).toBeLessThan(120);
+        for (let j = i + 1; j < entries.length; j++) {
+          const dx = Math.abs(entries[i].label.x - entries[j].label.x);
+          const dy = Math.abs(entries[i].label.y - entries[j].label.y);
+          expect(dx >= box.width || dy >= box.height).toBe(true);
+        }
+        // Não cobre o ponto de outro planeta (Saturno ≠ Netuno).
+        for (const other of entries) {
+          if (other === entries[i]) continue;
+          const covers =
+            Math.abs(entries[i].label.x - other.pos.x) < box.width / 2 &&
+            Math.abs(entries[i].label.y - other.pos.y) < box.height / 2;
+          expect(covers).toBe(false);
+        }
       }
     }
   });
