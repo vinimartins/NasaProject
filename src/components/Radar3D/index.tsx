@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius } from "../../domain/asteroids";
+import { Approach, RADAR_RINGS, RadarPoint, formatDateTime, radarRadius, watchWindow } from "../../domain/asteroids";
 import { hashSeed, orbitFor, orbitPosition } from "./orbit";
 import { PLANETS, planetAngle, planetDrawRadius, planetOrbitRadius } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
@@ -11,16 +11,23 @@ import { usePrefs } from "../../preferences";
  * Performance mobile: pixelRatio limitado, geometrias/materiais
  * compartilhados e poucas dezenas de objetos.
  */
+export interface WatchRequest {
+  item: Approach;
+  nonce: number;
+}
+
 export function Radar3D({
   points,
   selectedId,
   onSelect,
   onFallback,
+  watch,
 }: {
   points: RadarPoint[];
   selectedId?: string;
   onSelect: (item: Approach) => void;
   onFallback: () => void;
+  watch?: WatchRequest | null;
 }) {
   const { t } = usePrefs();
   const hostRef = useRef<HTMLDivElement>(null);
@@ -441,6 +448,33 @@ export function Radar3D({
   }, []);
 
   useEffect(() => { buildRef.current?.(); }, [points, selectedId]);
+
+  // "Assistir à aproximação": anima o tempo simulado de −12h a +12h da
+  // passagem (só estado local, sem fetch). Reduced motion: salta direto
+  // ao instante da passagem.
+  useEffect(() => {
+    if (!watch) return;
+    const startMs = Math.min(
+      ...stateRef.current.points.map((p) => p.item.approachAt.getTime()),
+      watch.item.approachAt.getTime()
+    );
+    const win = watchWindow(watch.item, startMs);
+    setPlaying(false);
+    if (reduced || win.endDay <= win.startDay) {
+      setDay(win.approachDay);
+      return;
+    }
+    setDay(win.startDay);
+    const startedAt = performance.now();
+    const DURATION_MS = 4800;
+    const timer = window.setInterval(() => {
+      const fraction = Math.min(1, (performance.now() - startedAt) / DURATION_MS);
+      setDay(win.startDay + fraction * (win.endDay - win.startDay));
+      if (fraction >= 1) window.clearInterval(timer);
+    }, 50);
+    return () => window.clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [watch]);
 
   if (failed) {
     return (

@@ -31,3 +31,22 @@ describe("AsteroidsTable UX", () => {
     expect(screen.queryByRole("button", { name: "Limpar filtros" })).toBeNull();
   });
 });
+
+describe("Próximas 5 + Assistir à aproximação", () => {
+  it("mostra só 5 e Assistir seleciona o objeto no radar/detalhe", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    const items = [60, 10, 30, 20, 40, 50, 70].map((h, i) => item(`2026 A${i}`, 20 + i, h));
+    render(
+      <AsteroidContext.Provider value={{ items, loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    expect(screen.getByRole("heading", { name: /Próximas 5 aproximações/ })).toBeTruthy();
+    const watchButtons = screen.getAllByRole("button", { name: /Assistir à aproximação: 2026/ });
+    expect(watchButtons).toHaveLength(5);
+    // Primeira da faixa é a passagem mais cedo (10h = 2026 A1).
+    fireEvent.click(screen.getByRole("button", { name: /Assistir à aproximação: 2026 A1/ }));
+    expect(screen.getByRole("dialog", { name: /Selecionado: 2026 A1/ })).toBeTruthy();
+    expect(screen.getByText(/Distância de passagem não é risco de impacto/)).toBeTruthy();
+  });
+});

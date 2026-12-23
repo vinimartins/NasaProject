@@ -86,6 +86,36 @@ export function upcomingApproaches(items: Approach[], nowMs: number): Approach[]
     .sort((a, b) => a.approachAt.getTime() - b.approachAt.getTime());
 }
 
+/** As próximas N aproximações da janela, em ordem de passagem. */
+export function nextApproaches(items: Approach[], nowMs: number, limit = 5): Approach[] {
+  return upcomingApproaches(items, nowMs).slice(0, Math.max(0, limit));
+}
+
+export interface WatchWindow {
+  /** Dia simulado (0–7) do instante da passagem, relativo ao início da janela. */
+  approachDay: number;
+  /** Início/fim da animação "assistir": ±12h ao redor da passagem, dentro da janela. */
+  startDay: number;
+  endDay: number;
+}
+
+/**
+ * Janela de tempo para assistir à aproximação no radar: o instante da
+ * passagem vira o centro da animação, sem sair da janela de 7 dias.
+ * É só posicionamento do tempo simulado — nenhuma órbita nova é calculada.
+ */
+export function watchWindow(item: Approach, windowStartMs: number): WatchWindow {
+  const approachDay = Math.min(
+    WINDOW_DAYS,
+    Math.max(0, (item.approachAt.getTime() - windowStartMs) / DAY_MS)
+  );
+  return {
+    approachDay,
+    startDay: Math.max(0, approachDay - 0.5),
+    endDay: Math.min(WINDOW_DAYS, approachDay + 0.5),
+  };
+}
+
 export function groupByDay(items: Approach[]): [string, number][] {
   const grouped = new Map<string, number>();
   items.forEach((item) => {

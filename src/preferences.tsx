@@ -37,6 +37,10 @@ const STRINGS = {
     estimatedDiameter: "diâmetro estimado", relativeVelocity: "velocidade relativa",
     featuredSource: "Dados de aproximação da NASA/JPL CNEOS. Passagem segura, sem risco de impacto.",
     pause: "⏸ Pausar", play: "▶ Play da semana",
+    nextFive: "Próximas 5 aproximações",
+    nextFiveHint: "Toque em Assistir para ver a passagem no radar 3D, de 12h antes a 12h depois do momento mais próximo.",
+    watch: "▶ Assistir à aproximação",
+    watchNote: "Distância de passagem não é risco de impacto — risco é avaliado pelo Sentry/CNEOS. Visualização da janela semanal do NeoWs, sem órbita precisa. Dados: NASA NeoWs/JPL.",
     planetsNote: "Planetas nos anéis de referência (distância real ao Sol em UA, escala logarítmica) para dar dimensão às aproximações.",
   },
   en: {
@@ -72,6 +76,10 @@ const STRINGS = {
     estimatedDiameter: "estimated diameter", relativeVelocity: "relative velocity",
     featuredSource: "Close-approach data from NASA/JPL CNEOS. Safe passage, no impact risk.",
     pause: "⏸ Pause", play: "▶ Play the week",
+    nextFive: "Next 5 approaches",
+    nextFiveHint: "Tap Watch to see the passage on the 3D radar, from 12h before to 12h after closest approach.",
+    watch: "▶ Watch the approach",
+    watchNote: "Passage distance is not impact risk — risk is assessed by Sentry/CNEOS. A view of the weekly NeoWs window, not a precise orbit. Data: NASA NeoWs/JPL.",
     planetsNote: "Planets on reference rings (real distance from the Sun in AU, log scale) to give the approaches dimension.",
   },
 } as const;
