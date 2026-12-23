@@ -19,8 +19,8 @@ import {
 } from "../../domain/asteroids";
 import { fetchOrbitalDetail, OrbitalDetail } from "../../services/api";
 import {
-  PLANETS, Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
-  planetDrawRadius, planetLabelPositions, planetName, planetOrbitRadius, planetPosition, SCALE_CENTER, SCALE_X,
+  Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
+  orbitVisible, planetDrawRadius, planetLabelPositions, planetName, planetOrbitRadius, planetPosition, planetVisible, visiblePlanets, SCALE_CENTER, SCALE_X,
 } from "../../domain/planets";
 import { Radar3D, WatchRequest } from "../Radar3D";
 import { MeteorAlert } from "../MeteorAlert";
@@ -51,6 +51,8 @@ import {
 } from "./styles";
 
 const FAVORITES_KEY = "near-earth-asteroids:favorites";
+const SHOW_PLANETS_KEY = "near-earth-asteroids:show-planets";
+const SHOW_ORBITS_KEY = "near-earth-asteroids:show-orbits";
 
 /** Contagem isolada: o tick de 1s re-renderiza só este texto, não a página. */
 function LiveCountdown({ target }: { target?: Approach }) {
@@ -87,6 +89,15 @@ export function AsteroidsTable() {
   const [watch, setWatch] = useState<WatchRequest | null>(null);
   const [hovered, setHovered] = useState<Approach | null>(null);
   const [view, setView] = useState<"asteroids" | "planets">("asteroids");
+  // Filtro único mostrar/ocultar planetas: mesmo estado na escala,
+  // no radar 3D e no 2D (antes só existia dentro do 3D). Persistido.
+  const [showPlanets, setShowPlanets] = useState<boolean>(() => {
+    try { return localStorage.getItem(SHOW_PLANETS_KEY) !== "0"; } catch { return true; }
+  });
+  // Órbitas: filtro independente do de planetas, também persistido.
+  const [showOrbits, setShowOrbits] = useState<boolean>(() => {
+    try { return localStorage.getItem(SHOW_ORBITS_KEY) !== "0"; } catch { return true; }
+  });
   const [planet, setPlanet] = useState<Planet | null>(null);
   const [meteorSim, setMeteorSim] = useState(false);
   const [orbital, setOrbital] = useState<OrbitalDetail | null>(null);
@@ -110,6 +121,14 @@ export function AsteroidsTable() {
   useEffect(() => {
     try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(favorites)); } catch {}
   }, [favorites]);
+  useEffect(() => {
+    try { localStorage.setItem(SHOW_PLANETS_KEY, showPlanets ? "1" : "0"); } catch {}
+    // Detalhe de planeta ocultado pelo filtro fecha junto (Terra fica).
+    if (planet && !planetVisible(planet, showPlanets)) setPlanet(null);
+  }, [showPlanets, planet]);
+  useEffect(() => {
+    try { localStorage.setItem(SHOW_ORBITS_KEY, showOrbits ? "1" : "0"); } catch {}
+  }, [showOrbits]);
   useEffect(() => {
     setOrbital(null);
     if (!selected) return;
@@ -239,8 +258,32 @@ export function AsteroidsTable() {
           <div role="group" aria-label={t("viewGroup")} style={{ display: "flex", gap: ".5rem", margin: ".4rem 0", flexWrap: "wrap", justifyContent: "center" }}>
             <Button active={view === "asteroids"} onClick={() => { setView("asteroids"); setPlanet(null); }}>{t("asteroids")}</Button>
             <Button active={view === "planets"} onClick={() => { setView("planets"); setPlanet(null); }}>{t("planetsScale")}</Button>
+            <label className="planets-toggle">
+              <input
+                type="checkbox"
+                checked={showPlanets}
+                aria-describedby={showPlanets ? undefined : "planets-hidden-hint"}
+                onChange={(e) => setShowPlanets(e.target.checked)}
+              />
+              {t("showPlanets")}
+            </label>
+            <label className="planets-toggle">
+              <input
+                type="checkbox"
+                checked={showOrbits}
+                aria-describedby={showOrbits ? undefined : "orbits-hidden-hint"}
+                onChange={(e) => setShowOrbits(e.target.checked)}
+              />
+              {t("showOrbits")}
+            </label>
             <Button onClick={() => setMeteorSim(true)}>{t("simulateMeteor")}</Button>
           </div>
+          {!showPlanets && (
+            <p id="planets-hidden-hint" className="planets-hidden-hint" role="status">{t("planetsHiddenHint")}</p>
+          )}
+          {!showOrbits && (
+            <p id="orbits-hidden-hint" className="planets-hidden-hint" role="status">{t("orbitsHiddenHint")}</p>
+          )}
           {view === "asteroids" && (
           <div role="group" aria-label={t("radarMode")} style={{ display: "flex", gap: ".5rem", margin: ".4rem 0" }}>
             <Button active={radar3d} onClick={() => setRadar3d(true)}>Radar 3D</Button>
@@ -263,7 +306,7 @@ export function AsteroidsTable() {
             <svg className="planets-svg" viewBox="0 0 800 400" role="img" aria-label={t("planetsAria")}>
               <circle cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} r={bodyDrawRadius(SUN_DIAMETER_KM)} fill="#fbbf24" />
               <text className="svg-label" x={SCALE_CENTER.x} y={SCALE_CENTER.y + bodyDrawRadius(SUN_DIAMETER_KM) + 15} textAnchor="middle" fontSize="12">{t("sun")}</text>
-              {PLANETS.map((pl) => {
+              {visiblePlanets(showPlanets).map((pl) => {
                 const orbitR = planetOrbitRadius(pl.au);
                 const { x, y } = planetPosition(pl, now);
                 const r = planetDrawRadius(pl.diameterKm);
@@ -271,7 +314,9 @@ export function AsteroidsTable() {
                 const label = planetLabels.get(pl.name)!;
                 return (
                   <g key={pl.name}>
-                    <ellipse className="svg-orbit" cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} rx={orbitR * SCALE_X} ry={orbitR} strokeWidth={isSel ? 2.5 : 1.4} style={isSel ? { stroke: "var(--accent)" } : undefined} />
+                    {orbitVisible(pl, showPlanets, showOrbits) && (
+                      <ellipse className="svg-orbit" data-orbit={pl.name} cx={SCALE_CENTER.x} cy={SCALE_CENTER.y} rx={orbitR * SCALE_X} ry={orbitR} strokeWidth={isSel ? 2.5 : 1.4} style={isSel ? { stroke: "var(--accent)" } : undefined} />
+                    )}
                     {/* Rótulo ancorado no planeta + linha-guia: nunca
                         aparece junto a outro planeta. */}
                     <line x1={x} y1={y} x2={label.x} y2={label.y} stroke="var(--accent)" strokeWidth="1.2" opacity="0.65" />
@@ -295,7 +340,7 @@ export function AsteroidsTable() {
           {/* 3D fica montado (oculto) ao trocar para escala/2D: o
               tempo simulado não reinicia ao voltar. */}
           <div hidden={view !== "asteroids" || !radar3d} style={{ width: "100%", minWidth: 0 }}>
-            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} onSelect={setSelected} onSelectPlanet={selectPlanet} onFallback={() => setRadar3d(false)} watch={watch} />
+            <Radar3D windowStartMs={windowStartMs} points={radarPoints} selectedId={selected?.id} showPlanets={showPlanets} showOrbits={showOrbits} onSelect={setSelected} onSelectPlanet={selectPlanet} onFallback={() => setRadar3d(false)} watch={watch} />
           </div>
           {view === "asteroids" && !radar3d && (
           <svg viewBox="-24 -24 448 448" role="img" aria-label={t("radarAria")}>

@@ -27,6 +27,29 @@ export const PLANETS: Planet[] = [
 ];
 
 /**
+ * Filtro mostrar/ocultar planetas (único, todas as vistas): ocultos,
+ * ficam só Sol e Terra — a Terra é a referência das aproximações,
+ * sem ela o radar perde o sentido. Vale escala, 3D e radar 2D.
+ */
+export function planetVisible(planet: Planet, showPlanets: boolean): boolean {
+  return showPlanets || planet.name === "Terra";
+}
+
+export function visiblePlanets(showPlanets: boolean): Planet[] {
+  return PLANETS.filter((planet) => planetVisible(planet, showPlanets));
+}
+
+/**
+ * Filtro mostrar/ocultar órbitas, independente do de planetas:
+ * órbita só aparece se o planeta está visível E órbitas ligadas.
+ * Planeta sem órbita continua clicável/rotulado. No radar 2D os
+ * anéis são distância de passagem (não órbitas) e não somem.
+ */
+export function orbitVisible(planet: Planet, showPlanets: boolean, showOrbits: boolean): boolean {
+  return showOrbits && planetVisible(planet, showPlanets);
+}
+
+/**
  * Raio da órbita em escala logarítmica da distância real ao Sol: em
  * escala linear Netuno (30 UA) empurraria os planetas internos para
  * dentro do Sol. O expoente < 1 abre espaço entre os internos (antes

@@ -71,6 +71,16 @@ export const RadarWrap = styled(Panel)`
     background: var(--button-active-bg); color: var(--text-title); font-size: 0.9rem;
   }
   .radar-empty { color: var(--text-body); margin: 0.5rem 0; }
+  /* Filtro mostrar/ocultar planetas: alvo de toque >= 44px, foco visível. */
+  .planets-toggle {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    min-height: 44px; padding: 0.55rem 1rem; border-radius: 999px;
+    border: 1px solid var(--border-strong); background: var(--panel-soft);
+    color: var(--text-body); font-size: 0.9rem; font-weight: 700; cursor: pointer;
+  }
+  .planets-toggle input { width: 18px; height: 18px; accent-color: #38bdf8; cursor: pointer; }
+  .planets-toggle input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .planets-hidden-hint { color: var(--text-muted); font-size: 0.82rem; margin: 0.15rem 0 0.4rem; }
   .radar-tooltip {
     position: absolute; top: 0.5rem; left: 50%; transform: translateX(-50%); z-index: 3;
     max-width: 92%; padding: 0.5rem 0.8rem; border-radius: 0.75rem; pointer-events: none;

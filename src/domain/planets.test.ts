@@ -16,6 +16,9 @@ import {
   planetName,
   planetPosition,
   planetOrbitRadius,
+  orbitVisible,
+  planetVisible,
+  visiblePlanets,
 } from "./planets";
 
 describe("planetas em escala", () => {
@@ -128,5 +131,26 @@ describe("rótulos dos planetas ancorados no planeta", () => {
         expect(coversSun).toBe(false);
       }
     }
+  });
+});
+
+describe("filtro mostrar/ocultar planetas", () => {
+  it("mostrando: os 8 planetas; ocultando: só a Terra (referência)", () => {
+    expect(visiblePlanets(true)).toHaveLength(8);
+    expect(visiblePlanets(false).map((p) => p.name)).toEqual(["Terra"]);
+    expect(PLANETS.every((p) => planetVisible(p, true))).toBe(true);
+    expect(PLANETS.filter((p) => planetVisible(p, false))).toHaveLength(1);
+  });
+});
+
+describe("filtro mostrar/ocultar órbitas (independente)", () => {
+  it("órbita exige planeta visível E órbitas ligadas", () => {
+    const jupiter = PLANETS.find((p) => p.name === "Júpiter")!;
+    const earth = PLANETS.find((p) => p.name === "Terra")!;
+    expect(orbitVisible(jupiter, true, true)).toBe(true);
+    expect(orbitVisible(jupiter, true, false)).toBe(false);
+    expect(orbitVisible(jupiter, false, true)).toBe(false);
+    expect(orbitVisible(earth, false, true)).toBe(true);
+    expect(orbitVisible(earth, false, false)).toBe(false);
   });
 });
