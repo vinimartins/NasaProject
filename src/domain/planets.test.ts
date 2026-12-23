@@ -102,12 +102,12 @@ describe("rótulos dos planetas ancorados no planeta", () => {
 
   it("anti-colisão: caixas não sobrepõem nem cobrem outro planeta", () => {
     const box = PLANET_LABEL_BOX;
-    for (const now of [Date.UTC(2026, 11, 23), Date.UTC(2027, 5, 1), Date.UTC(2025, 0, 15), Date.UTC(2026, 2, 10)]) {
+    for (let m = 0; m < 24; m++) { const now = Date.UTC(2026, m, 7);
       const labels = planetLabelPositions(now);
       const entries = PLANETS.map((p) => ({ p, label: labels.get(p.name)!, pos: planetPosition(p, now) }));
       for (let i = 0; i < entries.length; i++) {
         // Junto ao próprio planeta (linha-guia curta).
-        expect(Math.hypot(entries[i].label.x - entries[i].pos.x, entries[i].label.y - entries[i].pos.y)).toBeLessThan(120);
+        expect(Math.hypot(entries[i].label.x - entries[i].pos.x, entries[i].label.y - entries[i].pos.y)).toBeLessThan(175);
         for (let j = i + 1; j < entries.length; j++) {
           const dx = Math.abs(entries[i].label.x - entries[j].label.x);
           const dy = Math.abs(entries[i].label.y - entries[j].label.y);
@@ -117,10 +117,15 @@ describe("rótulos dos planetas ancorados no planeta", () => {
         // (Saturno ≠ Netuno; círculo de Netuno sobre "Netu…o").
         for (const other of entries) {
           const covers =
-            Math.abs(entries[i].label.x - other.pos.x) < box.width / 2 &&
-            Math.abs(entries[i].label.y - other.pos.y) < box.height / 2;
+            Math.abs(entries[i].label.x - other.pos.x) < box.width / 2 + planetDrawRadius(other.p.diameterKm) &&
+            Math.abs(entries[i].label.y - other.pos.y) < box.height / 2 + planetDrawRadius(other.p.diameterKm);
           expect(covers).toBe(false);
         }
+        // Nem cobre o Sol (Mercúrio colado no Sol na validação).
+        const coversSun =
+          Math.abs(entries[i].label.x - 400) < box.width / 2 + bodyDrawRadius(SUN_DIAMETER_KM) &&
+          Math.abs(entries[i].label.y - 200) < box.height / 2 + bodyDrawRadius(SUN_DIAMETER_KM);
+        expect(coversSun).toBe(false);
       }
     }
   });

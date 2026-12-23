@@ -157,9 +157,9 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
     const pos = bodies[i];
     const anchor = planetLabelPosition(p, nowMs);
     const candidates: { x: number; y: number }[] = [anchor];
-    for (const radius of [36, 54, 74, 96, 120]) {
-      for (let k = 0; k < 16; k++) {
-        const a = (k / 16) * Math.PI * 2;
+    for (const radius of [34, 48, 64, 82, 102, 124, 148]) {
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * Math.PI * 2;
         candidates.push({
           x: clampX(pos.x + Math.cos(a) * radius * 1.35),
           y: clampY(pos.y + Math.sin(a) * radius),
@@ -175,7 +175,8 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
           Math.abs(c.x - b.x) < w / 2 + planetDrawRadius(PLANETS[j].diameterKm) + 2 &&
           Math.abs(c.y - b.y) < h / 2 + planetDrawRadius(PLANETS[j].diameterKm) + 2
       ) ||
-      (Math.abs(c.x - SCALE_CENTER.x) < w / 2 + 4 && Math.abs(c.y - SCALE_CENTER.y) < h / 2 + 4);
+      (Math.abs(c.x - SCALE_CENTER.x) < w / 2 + bodyDrawRadius(SUN_DIAMETER_KM) + 3 &&
+        Math.abs(c.y - SCALE_CENTER.y) < h / 2 + bodyDrawRadius(SUN_DIAMETER_KM) + 3);
     const chosen = candidates.find((c) => !collides(c)) ?? anchor;
     placed.push(chosen);
     result.set(p.name, chosen);
