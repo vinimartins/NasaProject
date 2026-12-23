@@ -1,14 +1,14 @@
 {
   "files": {
-    "main.js": "/NasaProject/static/js/main.c48f0118.js",
+    "main.js": "/NasaProject/static/js/main.8f47f84a.js",
     "static/js/408.a6fac365.chunk.js": "/NasaProject/static/js/408.a6fac365.chunk.js",
     "static/js/583.a0c344a4.chunk.js": "/NasaProject/static/js/583.a0c344a4.chunk.js",
     "index.html": "/NasaProject/index.html",
-    "main.c48f0118.js.map": "/NasaProject/static/js/main.c48f0118.js.map",
+    "main.8f47f84a.js.map": "/NasaProject/static/js/main.8f47f84a.js.map",
     "408.a6fac365.chunk.js.map": "/NasaProject/static/js/408.a6fac365.chunk.js.map",
     "583.a0c344a4.chunk.js.map": "/NasaProject/static/js/583.a0c344a4.chunk.js.map"
   },
   "entrypoints": [
-    "static/js/main.c48f0118.js"
+    "static/js/main.8f47f84a.js"
   ]
 }
