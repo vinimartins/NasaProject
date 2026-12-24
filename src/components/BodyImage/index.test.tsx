@@ -40,3 +40,17 @@ describe("revalidação PR #35: foto sem faixas pretas nem painel gigante", () =
     expect(rules).not.toContain("aspect-ratio:4/3");
   });
 });
+
+describe("revalidação v36: foto sem letterbox", () => {
+  it("cover 16/10 responsivo, sem contain nem caixa 640x480", () => {
+    const { container } = render(<BodyImage kind="planet" nameEn="Earth" displayName="Terra" color="#38bdf8" />);
+    const css = Array.from(document.querySelectorAll("style")).map((t) => t.textContent || "").join("\n");
+    const figure = container.querySelector("figure")!;
+    const cls = Array.from(figure.classList).find((n) => css.includes(`.${n}{`))!;
+    const rules = css.split(`.${cls}`).slice(1).join(`.${cls}`);
+    expect(rules).toContain("object-fit:cover");
+    expect(rules).toContain("aspect-ratio:16 / 10");
+    expect(rules).not.toContain("object-fit:contain");
+    expect(rules).not.toContain("640px");
+  });
+});

@@ -36,3 +36,25 @@ export const HIGHLIGHT_LABEL_SCALE = 0.85;
 export function panelNeedsScroll(rect: { top: number; bottom: number }, viewportHeight: number): boolean {
   return rect.top >= viewportHeight || rect.bottom <= 0;
 }
+
+/** Canvas do rótulo cresce com o texto medido: nome longo nunca trunca
+ * (canvas fixo 320 cortava o rótulo do assistido sobre Marte/Terra). */
+export function labelCanvasSize(textWidth: number): { width: number; height: number; aspect: number } {
+  const height = 80;
+  const width = Math.max(160, Math.ceil(textWidth + 44));
+  return { width, height, aspect: width / height };
+}
+
+/** Anti-colisão: rótulo do assistido sobe acima de qualquer rótulo de
+ * planeta próximo no plano XZ (passos de 0.35), sem teto arbitrário. */
+export function highlightLabelLift(
+  pos: { x: number; z: number },
+  planetLabels: Array<{ x: number; z: number; lift: number }>
+): number {
+  let lift = HIGHLIGHT_LABEL_LIFT;
+  for (const p of planetLabels) {
+    const near = Math.hypot(p.x - pos.x, p.z - pos.z) < 1.1;
+    if (near) lift = Math.max(lift, p.lift + 0.35);
+  }
+  return lift;
+}

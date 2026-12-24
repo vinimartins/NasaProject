@@ -49,30 +49,24 @@ const Figure = styled.figure`
   margin: 0.8rem auto 0;
   width: 100%;
   max-width: 440px;
-  /* Moldura do tamanho da foto, não 4:3 fixo: foto quadrada/retrato
-     com contain numa caixa 640×480 gerava faixas pretas laterais e
-     painel de ~880px empurrando a página (revalidação PR #35).
-     Altura mínima reserva o espaço do carregamento. */
+  /* Sem letterbox: moldura responsiva 16/10 e foto cover preenche
+     tudo (contain em caixa fixa gerava faixas pretas; painel 960
+     com caixa 640x480 empurrava a página — revalidação v36). */
   .photo-frame {
     position: relative;
-    width: fit-content;
-    max-width: 100%;
-    min-width: min(260px, 100%);
-    min-height: 240px;
+    width: 100%;
+    aspect-ratio: 16 / 10;
     margin: 0 auto;
     border-radius: 14px;
     overflow: hidden;
-    display: grid;
-    place-items: center;
     background: radial-gradient(circle at 50% 42%, #16244d 0%, #02040c 72%);
   }
   .photo-frame img {
     display: block;
-    width: auto;
-    height: auto;
-    max-width: 100%;
-    max-height: min(52vh, 360px);
-    object-fit: contain;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
     opacity: 0;
     transition: opacity 0.35s ease;
   }
@@ -89,12 +83,10 @@ const Figure = styled.figure`
     display: block;
     width: 100%;
     margin: 0 auto;
-    max-height: min(52vh, 360px);
-    object-fit: contain;
+    aspect-ratio: 16 / 10;
     border-radius: 14px;
     background: #02040c;
   }
-  svg { aspect-ratio: 16 / 10; }
   figcaption {
     margin-top: 0.45rem;
     font-size: 0.82rem;
