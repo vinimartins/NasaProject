@@ -308,7 +308,7 @@ export function Radar3D({
           );
           hit.userData.planet = pl;
           planetsGroup.add(hit);
-          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.14 + (index % 4) * 0.17, isEarth, hit });
+          planetBodies.push({ object: isEarth ? earthGroup : mesh, label, orbitLine, ring, radius, angle: planetAngle(pl, Date.now()), periodDays: pl.periodDays, labelLift: size + 0.16 + (index % 4) * 0.24, isEarth, hit });
         });
 
         // --- Asteroides rochosos: poucas geometrias irregulares
@@ -491,12 +491,12 @@ export function Radar3D({
               highlightFor = selectedBody.mesh.userData.item.id;
               if (highlightLabel) { scene.remove(highlightLabel); (highlightLabel.material as any).map?.dispose?.(); (highlightLabel.material as any).dispose?.(); }
               highlightLabel = makeLabel(selectedBody.mesh.userData.item.name);
-              highlightLabel.scale.set(1.15, 0.29, 1);
+              highlightLabel.scale.set(1.0, 0.25, 1);
               scene.add(highlightLabel);
             }
             if (highlightLabel) {
               highlightLabel.visible = true;
-              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + 0.22, selectedBody.mesh.position.z);
+              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + 0.58, selectedBody.mesh.position.z);
             }
           } else if (highlightLabel) highlightLabel.visible = false;
           if (!onScreen || document.hidden) return; // fora da tela: nem calcula nem renderiza

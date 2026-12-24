@@ -73,7 +73,7 @@ describe("barra de seleção sem sobrepor o radar", () => {
     const rule = css.match(new RegExp(`\\.${sheetClass}\\{([^}]*)\\}`))?.[1] || "";
     expect(rule).not.toContain("position:fixed");
     // Em fluxo logo após o HeroGrid: antes da faixa Próximas 5 no DOM.
-    const nextFive = screen.getByRole("heading", { name: /Próximas 5 aproximações/ });
+    const nextFive = screen.getByRole("heading", { name: /Próxima/ });
     expect(
       sheet.compareDocumentPosition(nextFive) & Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
@@ -181,5 +181,31 @@ describe("vistas: aria-pressed e toggles no radar 2D", () => {
     expect(screen.getByRole("button", { name: "Planetas em escala" }).getAttribute("aria-pressed")).toBe("true");
     expect((screen.getByLabelText(/Mostrar planetas/) as HTMLInputElement).disabled).toBe(false);
     expect((screen.getByLabelText(/Mostrar órbitas/) as HTMLInputElement).disabled).toBe(false);
+  });
+});
+
+describe("título das próximas e concordância de filtros", () => {
+  it("filtro com 1 resultado: título singular e '1 filtro ativo'", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 AA", 20, 10), item("2026 BB", 30, 20), item("2026 CC", 40, 30)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    fireEvent.change(screen.getByLabelText(/Buscar por nome/), { target: { value: "2026 BB" } });
+    expect(screen.getByRole("heading", { name: "Próxima aproximação" })).toBeTruthy();
+    expect(screen.getByText(/1 filtro ativo/)).toBeTruthy();
+    expect(screen.queryByText(/1 filtros ativos/)).toBeNull();
+  });
+
+  it("filtro com 2 resultados: título conta 2, não 5", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 AA", 20, 10), item("2026 AB", 30, 20), item("2026 CC", 40, 30)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    fireEvent.change(screen.getByLabelText(/Buscar por nome/), { target: { value: "2026 A" } });
+    expect(screen.getByRole("heading", { name: "Próximas 2 aproximações" })).toBeTruthy();
   });
 });

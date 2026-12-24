@@ -48,12 +48,42 @@ function fetchAsteroidImage(nameEn: string): Promise<NasaImage | null> {
 const Figure = styled.figure`
   margin: 0.8rem auto 0;
   width: 100%;
-  max-width: 880px;
-  img, svg {
+  max-width: 640px;
+  /* Moldura com espaço reservado: a foto carrega dentro dela, sem
+     empurrar a página nem mostrar caixa preta gigante com o planeta
+     cortado enquanto a imagem grande da NASA chega. */
+  .photo-frame {
+    position: relative;
+    aspect-ratio: 4 / 3;
+    max-height: min(56vh, 480px);
+    margin: 0 auto;
+    border-radius: 14px;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 42%, #16244d 0%, #02040c 72%);
+  }
+  .photo-frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.35s ease;
+  }
+  .photo-frame img.loaded { opacity: 1; }
+  .photo-loading {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: #dbeafe;
+    font-size: 0.9rem;
+  }
+  svg {
     display: block;
     width: 100%;
     margin: 0 auto;
-    max-height: min(72vh, 680px);
+    max-height: min(56vh, 480px);
     object-fit: contain;
     border-radius: 14px;
     background: #02040c;
@@ -167,12 +197,14 @@ export function BodyImage({
   const [fetched, setFetched] = useState<NasaImage | null>(null);
   const [settled, setSettled] = useState(kind === "planet");
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const image = failed ? null : planetImage ?? fetched;
 
   useEffect(() => {
     let alive = true;
     setFetched(null);
     setFailed(false);
+    setLoaded(false);
     if (kind === "planet") {
       setSettled(true);
       return;
@@ -194,15 +226,19 @@ export function BodyImage({
     const note = lang === "en" ? image.noteEn : image.notePt;
     return (
       <Figure>
-        <img
-          src={image.src}
-          style={image.width ? { maxWidth: image.width } : undefined}
-          alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
-          loading="lazy"
-          decoding="async"
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-        />
+        <div className="photo-frame">
+          {!loaded && <span className="photo-loading" role="status">{t("loadingPhoto")}</span>}
+          <img
+            className={loaded ? "loaded" : undefined}
+            src={image.src}
+            alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
+            loading="lazy"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={() => setLoaded(true)}
+            onError={() => setFailed(true)}
+          />
+        </div>
         <figcaption>
           {t("bodyPhoto")}{image.mission ? ` · ${image.mission}` : ""} — {image.title}
           <br />

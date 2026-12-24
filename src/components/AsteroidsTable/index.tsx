@@ -162,6 +162,7 @@ export function AsteroidsTable() {
   const filtersActive = Boolean(search || day || hazardOnly || favoritesOnly || maxLunar > 0);
   const selectedVisible = selected && (!filtersActive || filtered.some((i) => i.id === selected.id)) ? selected : null;
   const visibleNextFive = filtersActive ? filtered.slice(0, 5) : nextFive;
+  const nextTitle = visibleNextFive.length === 1 ? t("nextOne") : t("nextFive").replace("{n}", String(visibleNextFive.length));
   const favoritesThisWeek = favorites.filter((id) => upcoming.some((i) => i.id === id)).length;
   const next = upcoming[0];
   const closest = [...upcoming].sort((a, b) => a.distanceKm - b.distanceKm)[0];
@@ -499,8 +500,8 @@ export function AsteroidsTable() {
       )}
 
       {visibleNextFive.length > 0 && (
-        <NextFive aria-label={t("nextFive")}>
-          <h2>{t("nextFive")}</h2>
+        <NextFive aria-label={nextTitle}>
+          <h2>{nextTitle}</h2>
           <p className="next-five-hint">{t("nextFiveHint")}</p>
           <div className="next-five-strip">
             {visibleNextFive.map((item) => (
@@ -555,7 +556,7 @@ export function AsteroidsTable() {
         {hasActiveFilters && <Button onClick={clearFilters}>{t("clearFilters")}</Button>}
         <p className="filter-summary" role="status">
           {filtered.length} / {upcoming.length} {t("shownOf")}
-          {hasActiveFilters ? ` · ${activeFilterCount} ${t("activeFilters")}` : ""}
+          {activeFilterCount > 0 ? ` · ${activeFilterCount} ${t(activeFilterCount === 1 ? "activeFilter" : "activeFilters")}` : ""}
         </p>
         <div className="chips-row">
           <Chips aria-label={t("filterByDay")}>
