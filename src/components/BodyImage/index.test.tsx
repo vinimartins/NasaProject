@@ -54,3 +54,47 @@ describe("revalidação v36: foto sem letterbox", () => {
     expect(rules).not.toContain("640px");
   });
 });
+
+describe("zoom/lightbox da foto (plano aprovado 2026-12-24)", () => {
+  it("foto é botão de ampliar; clique abre diálogo com imagem inteira, legenda e crédito", () => {
+    render(<BodyImage kind="planet" nameEn="Earth" displayName="Terra" color="#38bdf8" />);
+    const button = screen.getByRole("button", { name: /Ampliar foto: Terra/ });
+    fireEvent.click(button);
+    const dialog = screen.getByRole("dialog", { name: /Terra/ });
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(screen.getAllByText(/DSCOVR\/EPIC/).length).toBeGreaterThan(1);
+    expect(screen.getByRole("button", { name: /Fechar foto/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Aproximar/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Afastar/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Ajustar/ })).toBeTruthy();
+  });
+
+  it("Esc fecha e o foco volta para a foto", () => {
+    render(<BodyImage kind="planet" nameEn="Earth" displayName="Terra" color="#38bdf8" />);
+    const button = screen.getByRole("button", { name: /Ampliar foto: Terra/ });
+    fireEvent.click(button);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("botões e teclas + / - / 0 mudam a escala anunciada", () => {
+    render(<BodyImage kind="planet" nameEn="Earth" displayName="Terra" color="#38bdf8" />);
+    fireEvent.click(screen.getByRole("button", { name: /Ampliar foto: Terra/ }));
+    expect(screen.getByText("100%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Aproximar/ }));
+    expect(screen.getByText("125%")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "+" });
+    expect(screen.getByText("156%")).toBeTruthy();
+    fireEvent.keyDown(document, { key: "0" });
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+
+  it("ilustração de asteroide também amplia mantendo legenda honesta", () => {
+    render(<BodyImage kind="asteroid" nameEn="2026 AB" displayName="2026 AB" />);
+    fireEvent.click(screen.getByRole("button", { name: /Ampliar imagem: 2026 AB/ }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getAllByText(/nunca foi fotografado/).length).toBeGreaterThan(1);
+  });
+});

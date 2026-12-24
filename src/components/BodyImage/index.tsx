@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
-import styled from "styled-components";
+import { useEffect, useMemo, useRef, useState } from "react";
+import styled, { keyframes } from "styled-components";
+import { ImageLightbox } from "./ImageLightbox";
 import {
   curatedPlanetImage,
   imagedAsteroidName,
@@ -45,7 +46,14 @@ function fetchAsteroidImage(nameEn: string): Promise<NasaImage | null> {
   return pending;
 }
 
+const presentIn = keyframes`
+  from { opacity: 0; transform: scale(.96); }
+  to { opacity: 1; transform: scale(1); }
+`;
+
 const Figure = styled.figure`
+  animation: ${presentIn} 280ms ease;
+  @media (prefers-reduced-motion: reduce) { animation: none; }
   margin: 0.8rem auto 0;
   width: 100%;
   max-width: 440px;
@@ -94,6 +102,29 @@ const Figure = styled.figure`
     opacity: 0.92;
   }
   figcaption a { color: inherit; font-weight: 700; }
+  .enlarge {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+    border-radius: 14px;
+    min-height: 44px;
+  }
+  .enlarge:focus-visible { outline: 3px solid #7dd3fc; outline-offset: 3px; }
+  .enlarge-badge {
+    position: absolute;
+    right: 0.55rem;
+    bottom: 0.55rem;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    background: rgba(2, 6, 23, 0.72);
+    color: #f8fafc;
+    font-size: 0.78rem;
+    font-weight: 700;
+    pointer-events: none;
+  }
 `;
 
 /** Hash estável do nome: silhueta e crateras próprias por asteroide. */
@@ -196,6 +227,13 @@ export function BodyImage({
   const [settled, setSettled] = useState(kind === "planet");
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const enlargeRef = useRef<HTMLButtonElement>(null);
+  const closeLightbox = () => {
+    setOpen(false);
+    enlargeRef.current?.focus();
+  };
   const image = failed ? null : planetImage ?? fetched;
 
   useEffect(() => {
@@ -203,6 +241,8 @@ export function BodyImage({
     setFetched(null);
     setFailed(false);
     setLoaded(false);
+    setOpen(false);
+    setNatural(null);
     if (kind === "planet") {
       setSettled(true);
       return;
@@ -222,43 +262,97 @@ export function BodyImage({
 
   if (image) {
     const note = lang === "en" ? image.noteEn : image.notePt;
+    const caption = (
+      <>
+        {t("bodyPhoto")}{image.mission ? ` · ${image.mission}` : ""} — {image.title}
+        <br />
+        {t("photoCredit")}: {image.credit} ·{" "}
+        <a href={image.sourceUrl} target="_blank" rel="noreferrer">{t("photoSource")}</a>
+        {note ? <><br />{note}</> : null}
+      </>
+    );
+    const alt = `${t("bodyPhoto")}: ${displayName} — ${image.title}`;
     return (
       <Figure>
-        <div className="photo-frame">
-          {!loaded && <span className="photo-loading" role="status">{t("loadingPhoto")}</span>}
-          <img
-            className={loaded ? "loaded" : undefined}
-            src={image.src}
-            alt={`${t("bodyPhoto")}: ${displayName} — ${image.title}`}
-            loading="lazy"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            onLoad={() => setLoaded(true)}
-            onError={() => setFailed(true)}
-          />
-        </div>
-        <figcaption>
-          {t("bodyPhoto")}{image.mission ? ` · ${image.mission}` : ""} — {image.title}
-          <br />
-          {t("photoCredit")}: {image.credit} ·{" "}
-          <a href={image.sourceUrl} target="_blank" rel="noreferrer">{t("photoSource")}</a>
-          {note ? <><br />{note}</> : null}
-        </figcaption>
+        <button
+          type="button"
+          className="enlarge"
+          ref={enlargeRef}
+          aria-label={`${t("enlargePhoto")}: ${displayName}`}
+          onClick={() => setOpen(true)}
+        >
+          <span className="photo-frame" style={{ display: "block" }}>
+            {!loaded && <span className="photo-loading" role="status">{t("loadingPhoto")}</span>}
+            <img
+              className={loaded ? "loaded" : undefined}
+              src={image.src}
+              alt={alt}
+              loading="lazy"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              onLoad={(event) => {
+                setLoaded(true);
+                setNatural({
+                  width: event.currentTarget.naturalWidth,
+                  height: event.currentTarget.naturalHeight,
+                });
+              }}
+              onError={() => setFailed(true)}
+            />
+            <span className="enlarge-badge" aria-hidden="true">⛶ {t("enlarge")}</span>
+          </span>
+        </button>
+        <figcaption>{caption}</figcaption>
+        {open && (
+          <ImageLightbox
+            label={`${t("enlargePhoto")}: ${displayName}`}
+            naturalSize={
+              image.width && image.height
+                ? { width: image.width, height: image.height }
+                : natural
+            }
+            caption={caption}
+            onClose={closeLightbox}
+          >
+            <img src={image.src} alt={alt} referrerPolicy="no-referrer" draggable={false} />
+          </ImageLightbox>
+        )}
       </Figure>
     );
   }
+  const illustration = kind === "asteroid"
+    ? <IllustrativeRock label={displayName} />
+    : <IllustrativePlanet label={displayName} color={color} />;
+  const illustrationCaption = !settled
+    ? t("loadingPhoto")
+    : kind === "asteroid" && !imagedName
+      ? t("illustrativeRock")
+      : t("photoUnavailable");
   return (
     <Figure aria-live="polite">
-      {kind === "asteroid"
-        ? <IllustrativeRock label={displayName} />
-        : <IllustrativePlanet label={displayName} color={color} />}
-      <figcaption>
-        {!settled
-          ? t("loadingPhoto")
-          : kind === "asteroid" && !imagedName
-            ? t("illustrativeRock")
-            : t("photoUnavailable")}
-      </figcaption>
+      <button
+        type="button"
+        className="enlarge"
+        ref={enlargeRef}
+        aria-label={`${t("enlargeImage")}: ${displayName}`}
+        onClick={() => setOpen(true)}
+      >
+        <span className="photo-frame" style={{ display: "block" }}>
+          {illustration}
+          <span className="enlarge-badge" aria-hidden="true">⛶ {t("enlarge")}</span>
+        </span>
+      </button>
+      <figcaption>{illustrationCaption}</figcaption>
+      {open && (
+        <ImageLightbox
+          label={`${t("enlargeImage")}: ${displayName}`}
+          naturalSize={{ width: 640, height: 400 }}
+          caption={illustrationCaption}
+          onClose={closeLightbox}
+        >
+          {illustration}
+        </ImageLightbox>
+      )}
     </Figure>
   );
 }
