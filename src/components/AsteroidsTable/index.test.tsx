@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { AsteroidContext } from "../../AsteroidContext";
 import { Approach } from "../../domain/asteroids";
 import { AsteroidsTable } from "./index";
+import { PreferencesProvider } from "../../preferences";
 
 jest.mock("../../services/api", () => ({ fetchOrbitalDetail: () => new Promise(() => undefined) }));
 
@@ -207,5 +208,48 @@ describe("título das próximas e concordância de filtros", () => {
     );
     fireEvent.change(screen.getByLabelText(/Buscar por nome/), { target: { value: "2026 A" } });
     expect(screen.getByRole("heading", { name: "Próximas 2 aproximações" })).toBeTruthy();
+  });
+});
+
+describe("revalidação PR #35: título/concordância PT/EN e Assistir", () => {
+  const setupMatchMedia = () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+  };
+  it("EN: filtro com 1 e depois 2 resultados conta no título e na concordância", () => {
+    setupMatchMedia();
+    localStorage.setItem("nasa:lang", "en");
+    render(
+      <PreferencesProvider>
+        <AsteroidContext.Provider value={{ items: [item("2026 AA", 20, 10), item("2026 AB", 30, 20), item("2026 CC", 40, 30)], loading: false, error: "", reload: () => undefined }}>
+          <AsteroidsTable />
+        </AsteroidContext.Provider>
+      </PreferencesProvider>
+    );
+    fireEvent.change(screen.getByLabelText(/Search by name/), { target: { value: "2026 AA" } });
+    expect(screen.getByRole("heading", { name: "Next approach" })).toBeTruthy();
+    expect(screen.getByText(/1 active filter(?!s)/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText(/Search by name/), { target: { value: "2026 A" } });
+    expect(screen.getByRole("heading", { name: "Next 2 approaches" })).toBeTruthy();
+    expect(screen.getByText(/1 active filter(?!s)/)).toBeTruthy();
+    localStorage.removeItem("nasa:lang");
+  });
+  it("Assistir NÃO limpa os filtros: título e concordância seguem o filtro", () => {
+    setupMatchMedia();
+    localStorage.removeItem("nasa:lang");
+    render(
+      <AsteroidContext.Provider value={{ items: [item("2026 AA", 20, 10), item("2026 AB", 30, 20), item("2026 CC", 40, 30)], loading: false, error: "", reload: () => undefined }}>
+        <AsteroidsTable />
+      </AsteroidContext.Provider>
+    );
+    const search = screen.getByLabelText(/Buscar por nome/) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "2026 A" } });
+    expect(screen.getByRole("heading", { name: "Próximas 2 aproximações" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Assistir à aproximação: 2026 AA/ }));
+    // O defeito da revalidação: Assistir limpava o filtro e o título
+    // voltava a "Próximas 5" / concordância sumia.
+    expect(search.value).toBe("2026 A");
+    expect(screen.getByRole("heading", { name: "Próximas 2 aproximações" })).toBeTruthy();
+    expect(screen.getByText(/1 filtro ativo/)).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: /Selecionado: 2026 AA/ })).toBeTruthy();
   });
 });

@@ -6,7 +6,7 @@ import {
   bodyRadius3d, planetAngle, planetName, planetOrbitRadius, Planet,
 } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
-import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, clampCameraDistance, labelScaleForOrbit, shouldZoomOnWheel } from "./camera";
+import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, HIGHLIGHT_LABEL_LIFT, HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_RING_RADIUS, clampCameraDistance, labelScaleForOrbit, shouldZoomOnWheel } from "./camera";
 
 /**
  * Radar 3D/4D heliocêntrico com Three.js puro lazy: Sol no centro,
@@ -460,7 +460,7 @@ export function Radar3D({
         // Destaque do selecionado/assistido: anel pulsante + nome,
         // para o "Assistir" nao ser so o tempo andando.
         const highlight = new THREE.Mesh(
-          new THREE.TorusGeometry(0.16, 0.012, 10, 40),
+          new THREE.TorusGeometry(HIGHLIGHT_RING_RADIUS, 0.02, 10, 48),
           new THREE.MeshBasicMaterial({ color: 0x6ee7ff, transparent: true, opacity: 0.95, depthTest: false })
         );
         highlight.renderOrder = 11;
@@ -491,12 +491,12 @@ export function Radar3D({
               highlightFor = selectedBody.mesh.userData.item.id;
               if (highlightLabel) { scene.remove(highlightLabel); (highlightLabel.material as any).map?.dispose?.(); (highlightLabel.material as any).dispose?.(); }
               highlightLabel = makeLabel(selectedBody.mesh.userData.item.name);
-              highlightLabel.scale.set(1.0, 0.25, 1);
+              highlightLabel.scale.set(HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_LABEL_SCALE / 4, 1);
               scene.add(highlightLabel);
             }
             if (highlightLabel) {
               highlightLabel.visible = true;
-              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + 0.58, selectedBody.mesh.position.z);
+              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + HIGHLIGHT_LABEL_LIFT, selectedBody.mesh.position.z);
             }
           } else if (highlightLabel) highlightLabel.visible = false;
           if (!onScreen || document.hidden) return; // fora da tela: nem calcula nem renderiza

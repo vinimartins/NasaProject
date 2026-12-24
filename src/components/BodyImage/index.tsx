@@ -48,24 +48,30 @@ function fetchAsteroidImage(nameEn: string): Promise<NasaImage | null> {
 const Figure = styled.figure`
   margin: 0.8rem auto 0;
   width: 100%;
-  max-width: 640px;
-  /* Moldura com espaço reservado: a foto carrega dentro dela, sem
-     empurrar a página nem mostrar caixa preta gigante com o planeta
-     cortado enquanto a imagem grande da NASA chega. */
+  max-width: 440px;
+  /* Moldura do tamanho da foto, não 4:3 fixo: foto quadrada/retrato
+     com contain numa caixa 640×480 gerava faixas pretas laterais e
+     painel de ~880px empurrando a página (revalidação PR #35).
+     Altura mínima reserva o espaço do carregamento. */
   .photo-frame {
     position: relative;
-    aspect-ratio: 4 / 3;
-    max-height: min(56vh, 480px);
+    width: fit-content;
+    max-width: 100%;
+    min-width: min(260px, 100%);
+    min-height: 240px;
     margin: 0 auto;
     border-radius: 14px;
     overflow: hidden;
+    display: grid;
+    place-items: center;
     background: radial-gradient(circle at 50% 42%, #16244d 0%, #02040c 72%);
   }
   .photo-frame img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: min(52vh, 360px);
     object-fit: contain;
     opacity: 0;
     transition: opacity 0.35s ease;
@@ -83,7 +89,7 @@ const Figure = styled.figure`
     display: block;
     width: 100%;
     margin: 0 auto;
-    max-height: min(56vh, 480px);
+    max-height: min(52vh, 360px);
     object-fit: contain;
     border-radius: 14px;
     background: #02040c;
