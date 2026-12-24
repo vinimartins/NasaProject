@@ -1,4 +1,4 @@
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { AsteroidContext } from "../../AsteroidContext";
 import {
   Approach,
@@ -22,7 +22,8 @@ import {
   PLANETS, Planet, SUN_DIAMETER_KM, bodyDrawRadius, diameterVsEarth, distanceMillionKm,
   orbitVisible, planetDrawRadius, planetLabelPositions, planetName, planetOrbitRadius, planetPosition, planetVisible, visiblePlanets, SCALE_CENTER, SCALE_X,
 } from "../../domain/planets";
-import { Radar3D, WatchRequest } from "../Radar3D";
+import { Radar3D } from "../Radar3D";
+import { initialSelectionState, selectionReducer } from "../../domain/selectionState";
 import { panelNeedsScroll } from "../Radar3D/camera";
 import { MeteorAlert } from "../MeteorAlert";
 import { BodyImage } from "../BodyImage";
@@ -80,14 +81,17 @@ export function AsteroidsTable() {
   const { t, lang } = usePrefs();
   const { items, loading, error, reload } = useContext(AsteroidContext);
   const [minimized, setMinimized] = useState<string[]>([]);
-  const [search, setSearch] = useState("");
-  const [day, setDay] = useState("");
-  const [hazardOnly, setHazardOnly] = useState(false);
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
-  const [sort, setSort] = useState<ApproachSort>("date");
-  const [maxLunar, setMaxLunar] = useState(0);
-  const [selected, setSelected] = useState<Approach | null>(null);
-  const [watch, setWatch] = useState<WatchRequest | null>(null);
+  // Estado ÚNICO filtros/seleção/watch (domain/selectionState):
+  // Assistir/selecionar nunca tocam filtros; só limpar explícito zera.
+  const [selection, dispatchSelection] = useReducer(selectionReducer, initialSelectionState);
+  const { search, day, hazardOnly, favoritesOnly, sort, maxLunar } = selection.filters;
+  const setSearch = (v: string) => dispatchSelection({ type: "filter", patch: { search: v } });
+  const setDay = (v: string) => dispatchSelection({ type: "filter", patch: { day: v } });
+  const setHazardOnly = (v: boolean) => dispatchSelection({ type: "filter", patch: { hazardOnly: v } });
+  const setFavoritesOnly = (v: boolean) => dispatchSelection({ type: "filter", patch: { favoritesOnly: v } });
+  const setSort = (v: ApproachSort) => dispatchSelection({ type: "filter", patch: { sort: v } });
+  const setMaxLunar = (v: number) => dispatchSelection({ type: "filter", patch: { maxLunar: v } });
+  const setSelected = (item: Approach | null) => dispatchSelection({ type: "select", itemId: item?.id ?? null });
   const [hovered, setHovered] = useState<Approach | null>(null);
   const [view, setView] = useState<"asteroids" | "planets">("asteroids");
   // Filtro único mostrar/ocultar planetas: mesmo estado na escala,
@@ -132,21 +136,24 @@ export function AsteroidsTable() {
   }, [showOrbits]);
   useEffect(() => {
     setOrbital(null);
-    if (!selected) return;
+    if (!selection.selectedId) return;
     let active = true;
-    fetchOrbitalDetail(selected.id)
+    fetchOrbitalDetail(selection.selectedId)
       .then((detail) => active && setOrbital(detail))
       .catch(() => active && setOrbital({}));
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [selection.selectedId]);
 
   const upcoming = useMemo(
     () => upcomingApproaches(withFeaturedApproach(items), now),
     [items, now]
   );
   const days = useMemo(() => groupByDay(upcoming), [upcoming]);
+  const selected = upcoming.find((i) => i.id === selection.selectedId) ?? null;
+  const watchItem = upcoming.find((i) => i.id === selection.watchItemId) ?? null;
+  const watch = watchItem ? { item: watchItem, nonce: selection.watchNonce } : null;
 
   const filtered = useMemo(
     () => filterApproaches(upcoming, { search, day, hazardOnly, favoritesOnly, favoriteIds: favorites, maxLunar, sort }),
@@ -191,12 +198,7 @@ export function AsteroidsTable() {
   const windowStartMs = upcoming.length ? upcoming[0].approachAt.getTime() : now;
 
   function clearFilters() {
-    setSearch("");
-    setDay("");
-    setHazardOnly(false);
-    setFavoritesOnly(false);
-    setSort("date");
-    setMaxLunar(0);
+    dispatchSelection({ type: "clearFilters" });
   }
   /** Assistir: anima o tempo da passagem SEM limpar os filtros —
    * o item assistido já está no conjunto filtrado (faixa/detalhe
@@ -205,8 +207,7 @@ export function AsteroidsTable() {
   function watchApproach(item: Approach) {
     setView("asteroids");
     setRadar3d(true);
-    setSelected(item);
-    setWatch({ item, nonce: Date.now() });
+    dispatchSelection({ type: "watch", itemId: item.id, nonce: Date.now() });
     document.getElementById("radar")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
   }
   function selectAndShow(item: Approach) {
@@ -557,7 +558,7 @@ export function AsteroidsTable() {
         </Button>
         {hasActiveFilters && <Button onClick={clearFilters}>{t("clearFilters")}</Button>}
         <p className="filter-summary" role="status">
-          {filtered.length} / {upcoming.length} {t("shownOf")}
+          {filtered.length} / {upcoming.length} {t(filtered.length === 1 ? "shownOfOne" : "shownOf")}
           {activeFilterCount > 0 ? ` · ${activeFilterCount} ${t(activeFilterCount === 1 ? "activeFilter" : "activeFilters")}` : ""}
         </p>
         <div className="chips-row">
@@ -614,7 +615,7 @@ export function AsteroidsTable() {
           <Button onClick={() => setMinimized(filtered.map((i) => i.id))}>{t("minimizeAll")}</Button>
           <Button onClick={() => setMinimized([])}>{t("expandAll")}</Button>
         </div>
-        <p>{filtered.length} / {upcoming.length} {t("shownOf")}</p>
+        <p>{filtered.length} / {upcoming.length} {t(filtered.length === 1 ? "shownOfOne" : "shownOf")}</p>
       </ResultsHead>
       {!filtered.length ? (
         <Message>

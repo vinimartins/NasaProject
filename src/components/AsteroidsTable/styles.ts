@@ -92,7 +92,7 @@ export const RadarWrap = styled(Panel)`
   .legend i.diamond { border-radius: 2px; transform: rotate(45deg); }
   .planet-detail {
     position: relative; display: grid; gap: 0.3rem; text-align: left;
-    width: min(100%, 960px); margin: 0.6rem auto; padding: 0.9rem 1rem;
+    width: min(100%, 720px); margin: 0.6rem auto; padding: 0.9rem 1rem;
     background: var(--panel-soft); border: 1px solid var(--border-strong); border-radius: 1rem;
     color: var(--text-body); font-size: 0.9rem; line-height: 1.5;
   }

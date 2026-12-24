@@ -253,3 +253,20 @@ describe("revalidação PR #35: título/concordância PT/EN e Assistir", () => {
     expect(screen.getByRole("dialog", { name: /Selecionado: 2026 AA/ })).toBeTruthy();
   });
 });
+
+describe("revalidação v36: singular exibida + Assistir preserva lista", () => {
+  it("PT 1/33 exibida (singular) e Assistir mantém busca/lista/painel", () => {
+    window.matchMedia = window.matchMedia || ((q: string) => ({ matches: true, media: q, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {}, dispatchEvent: () => false, onchange: null } as any));
+    localStorage.removeItem("nasa:lang");
+    const items = [item("2026 AA", 20, 10), item("2026 AB", 30, 20), item("2026 CC", 40, 30)];
+    render(<AsteroidContext.Provider value={{ items, loading: false, error: "", reload: () => undefined }}><AsteroidsTable /></AsteroidContext.Provider>);
+    const search = screen.getByLabelText(/Buscar por nome/) as HTMLInputElement;
+    fireEvent.change(search, { target: { value: "2026 AA" } });
+    expect(screen.getAllByText(/1 \/ 3 exibida(?!s)/).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByText(/1 \/ 3 exibidas/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Assistir à aproximação: 2026 AA/ }));
+    expect(search.value).toBe("2026 AA");
+    expect(screen.getByRole("heading", { name: "Próxima aproximação" })).toBeTruthy();
+    expect(screen.getAllByText(/1 \/ 3 exibida(?!s)/).length).toBeGreaterThanOrEqual(1);
+  });
+});

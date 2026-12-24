@@ -33,3 +33,22 @@ describe("revalidação PR #35: destaque do Assistir legível", () => {
     expect(HIGHLIGHT_LABEL_SCALE).toBeLessThanOrEqual(0.9);
   });
 });
+
+import { highlightLabelLift, labelCanvasSize } from "./camera";
+describe("revalidação v36: rótulo sem truncar e anti-colisão", () => {
+  it("canvas cresce com o texto longo (nome não truncado)", () => {
+    const short = labelCanvasSize(120);
+    const long = labelCanvasSize(420);
+    expect(long.width).toBeGreaterThan(short.width);
+    expect(long.width).toBeGreaterThanOrEqual(420 + 44);
+    expect(long.aspect).toBeCloseTo(long.width / long.height);
+  });
+  it("rótulo do assistido sobe acima de Marte/Terra próximos", () => {
+    const lift = highlightLabelLift({ x: 0, z: 0 }, [
+      { x: 0.2, z: 0.1, lift: 0.95 },
+      { x: 3, z: 3, lift: 1.4 },
+    ]);
+    expect(lift).toBeGreaterThan(0.95 + 0.3);
+    expect(highlightLabelLift({ x: 9, z: 9 }, [{ x: 0, z: 0, lift: 0.9 }])).toBeGreaterThanOrEqual(1.05);
+  });
+});

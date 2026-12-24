@@ -6,7 +6,7 @@ import {
   bodyRadius3d, planetAngle, planetName, planetOrbitRadius, Planet,
 } from "../../domain/planets";
 import { usePrefs } from "../../preferences";
-import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, HIGHLIGHT_LABEL_LIFT, HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_RING_RADIUS, clampCameraDistance, labelScaleForOrbit, shouldZoomOnWheel } from "./camera";
+import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_RING_RADIUS, clampCameraDistance, highlightLabelLift, labelCanvasSize, labelScaleForOrbit, shouldZoomOnWheel } from "./camera";
 
 /**
  * Radar 3D/4D heliocêntrico com Three.js puro lazy: Sol no centro,
@@ -219,12 +219,15 @@ export function Radar3D({
         const planetsGroup = new THREE.Group();
         scene.add(planetsGroup);
         const makeLabel = (text: string) => {
+          const measure = document.createElement("canvas").getContext("2d")!;
+          measure.font = "800 50px system-ui, sans-serif";
+          const size = labelCanvasSize(measure.measureText(text).width);
           const c = document.createElement("canvas");
-          c.width = 320; c.height = 80;
+          c.width = size.width; c.height = size.height;
           const g = c.getContext("2d")!;
           g.font = "800 50px system-ui, sans-serif";
-          const w = Math.min(312, g.measureText(text).width + 44);
-          const x = (320 - w) / 2;
+          const w = size.width - 8;
+          const x = 4;
           g.beginPath();
           g.roundRect(x, 6, w, 68, 34);
           g.fillStyle = theme === "light" ? "rgba(255,255,255,.97)" : "rgba(6,10,30,.95)";
@@ -234,11 +237,12 @@ export function Radar3D({
           g.stroke();
           g.textAlign = "center"; g.textBaseline = "middle";
           g.fillStyle = theme === "light" ? "#0b1533" : "#ffffff";
-          g.fillText(text, 160, 42);
+          g.fillText(text, size.width / 2, 42);
           const tex = new THREE.CanvasTexture(c);
           tex.colorSpace = THREE.SRGBColorSpace;
           const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
           sprite.center.set(0.5, 0);
+          sprite.userData.aspect = size.aspect;
           sprite.renderOrder = 10;
           return sprite;
         };
@@ -248,7 +252,7 @@ export function Radar3D({
         );
         scene.add(sunMesh);
         const sunLabel = makeLabel(t("sun"));
-        sunLabel.scale.set(0.95, 0.24, 1);
+        sunLabel.scale.set(0.95, 0.95 / sunLabel.userData.aspect, 1);
         sunLabel.position.set(0, bodyRadius3d(SUN_DIAMETER_KM) + 0.1, 0);
         scene.add(sunLabel);
         type PlanetBody = {
@@ -298,7 +302,7 @@ export function Radar3D({
           // corpo (center 0.5,0); o escalonamento por índice só evita
           // colisão entre vizinhos, sem deslocar do planeta.
           const labelScale = labelScaleForOrbit(radius);
-          label.scale.set(labelScale, labelScale / 4, 1);
+          label.scale.set(labelScale, labelScale / label.userData.aspect, 1);
           planetsGroup.add(label);
           // Alvo de clique invisível maior que o corpo: clicar no
           // planeta abre o painel com imagem realista.
@@ -491,12 +495,16 @@ export function Radar3D({
               highlightFor = selectedBody.mesh.userData.item.id;
               if (highlightLabel) { scene.remove(highlightLabel); (highlightLabel.material as any).map?.dispose?.(); (highlightLabel.material as any).dispose?.(); }
               highlightLabel = makeLabel(selectedBody.mesh.userData.item.name);
-              highlightLabel.scale.set(HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_LABEL_SCALE / 4, 1);
+              highlightLabel.scale.set(Math.max(HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_LABEL_SCALE * highlightLabel.userData.aspect / 4), Math.max(HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_LABEL_SCALE * highlightLabel.userData.aspect / 4) / highlightLabel.userData.aspect, 1);
               scene.add(highlightLabel);
             }
             if (highlightLabel) {
               highlightLabel.visible = true;
-              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + HIGHLIGHT_LABEL_LIFT, selectedBody.mesh.position.z);
+              const lift = highlightLabelLift(
+                { x: selectedBody.mesh.position.x, z: selectedBody.mesh.position.z },
+                planetBodies.filter((b) => b.label.visible).map((b) => ({ x: b.label.position.x, z: b.label.position.z, lift: b.labelLift }))
+              );
+              highlightLabel.position.set(selectedBody.mesh.position.x, selectedBody.mesh.position.y + lift, selectedBody.mesh.position.z);
             }
           } else if (highlightLabel) highlightLabel.visible = false;
           if (!onScreen || document.hidden) return; // fora da tela: nem calcula nem renderiza
