@@ -112,7 +112,7 @@ export function planetAngle(planet: Planet, nowMs: number): number {
 }
 
 /** Caixa reservada ao rótulo em duas linhas (nome + UA) no viewBox. */
-export const PLANET_LABEL_BOX = { width: 76, height: 32 } as const;
+export const PLANET_LABEL_BOX = { width: 88, height: 36 } as const;
 
 /**
  * Vista em escala larga (800×400): projeção inclinada do sistema —
@@ -183,7 +183,7 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
     const pos = bodies[i];
     const anchor = planetLabelPosition(p, nowMs);
     const candidates: { x: number; y: number }[] = [anchor];
-    for (const radius of [34, 48, 64, 82, 102, 124, 148]) {
+    for (const radius of [38, 52, 68, 86, 106, 128, 152, 178]) {
       for (let k = 0; k < 24; k++) {
         const a = (k / 24) * Math.PI * 2;
         candidates.push({
@@ -193,7 +193,7 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
       }
     }
     const collides = (c: { x: number; y: number }) =>
-      placed.some((o) => Math.abs(c.x - o.x) < w + 2 && Math.abs(c.y - o.y) < h + 2) ||
+      placed.some((o) => Math.abs(c.x - o.x) < w + 8 && Math.abs(c.y - o.y) < h + 6) ||
       // Inclui o PRÓPRIO planeta: excluir ele deixava o círculo de
       // Netuno sobre o próprio rótulo ("Netu…o") na validação visual.
       bodies.some(
@@ -203,7 +203,12 @@ export function planetLabelPositions(nowMs: number): Map<string, { x: number; y:
       ) ||
       (Math.abs(c.x - SCALE_CENTER.x) < w / 2 + bodyDrawRadius(SUN_DIAMETER_KM) + 3 &&
         Math.abs(c.y - SCALE_CENTER.y) < h / 2 + bodyDrawRadius(SUN_DIAMETER_KM) + 3);
-    const chosen = candidates.find((c) => !collides(c)) ?? anchor;
+    // Sem candidato perfeito, o de menor sobreposição — nunca o
+    // anchor colidindo por padrão (rótulos encostados na validação).
+    const overlap = (c: { x: number; y: number }) =>
+      placed.reduce((sum, o) => sum + Math.max(0, w + 8 - Math.abs(c.x - o.x)) * Math.max(0, h + 6 - Math.abs(c.y - o.y)), 0);
+    const chosen = candidates.find((c) => !collides(c)) ??
+      candidates.reduce((best, c) => (overlap(c) < overlap(best) ? c : best), candidates[0]);
     placed.push(chosen);
     result.set(p.name, chosen);
   }
