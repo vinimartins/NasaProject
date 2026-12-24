@@ -1,4 +1,4 @@
-import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, clampCameraDistance, labelScaleForOrbit, panelNeedsScroll, shouldZoomOnWheel } from "./camera";
+import { CAMERA_MAX_DISTANCE, CAMERA_MIN_DISTANCE, HIGHLIGHT_LABEL_LIFT, HIGHLIGHT_LABEL_SCALE, HIGHLIGHT_RING_RADIUS, clampCameraDistance, labelScaleForOrbit, panelNeedsScroll, shouldZoomOnWheel } from "./camera";
 
 describe("câmera do radar 3D", () => {
   it("roda sem modificador rola a página; Ctrl/Cmd dá zoom", () => {
@@ -20,5 +20,16 @@ describe("câmera do radar 3D", () => {
     expect(panelNeedsScroll({ top: 100, bottom: 400 }, 800)).toBe(false);
     expect(panelNeedsScroll({ top: 900, bottom: 1200 }, 800)).toBe(true);
     expect(panelNeedsScroll({ top: -300, bottom: -10 }, 800)).toBe(true);
+  });
+});
+
+describe("revalidação PR #35: destaque do Assistir legível", () => {
+  it("anel maior que o da PR #35 (0.16) para ser visto na cena inteira", () => {
+    expect(HIGHLIGHT_RING_RADIUS).toBeGreaterThanOrEqual(0.24);
+  });
+  it("rótulo do assistido acima dos rótulos de Vênus/Terra/Marte e menor", () => {
+    // Lifts dos planetas internos: até size+0.16+3*0.24 ≈ 0.95.
+    expect(HIGHLIGHT_LABEL_LIFT).toBeGreaterThanOrEqual(1.0);
+    expect(HIGHLIGHT_LABEL_SCALE).toBeLessThanOrEqual(0.9);
   });
 });

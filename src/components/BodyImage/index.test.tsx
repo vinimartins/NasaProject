@@ -18,3 +18,25 @@ describe("BodyImage foto do planeta", () => {
     expect(screen.getByText(/Crédito:/)).toBeTruthy();
   });
 });
+
+describe("revalidação PR #35: foto sem faixas pretas nem painel gigante", () => {
+  it("moldura acompanha a foto (sem 4:3 fixo de 640px com contain)", () => {
+    const { container } = render(
+      <BodyImage kind="planet" nameEn="Jupiter" displayName="Júpiter" color="#d8b48f" />
+    );
+    const css = Array.from(document.querySelectorAll("style"))
+      .map((tag) => tag.textContent || "")
+      .join("\n");
+    const figure = container.querySelector("figure")!;
+    const cls = Array.from(figure.classList).find((n) => css.includes(`.${n}{`))!;
+    const rules = css.split(`.${cls}`).slice(1).join(`.${cls}`);
+    // Painel não pode voltar a ~880px de altura empurrando a página:
+    // largura máxima da figura bem abaixo dos 640px da PR #35.
+    expect(rules).not.toContain("max-width:640px");
+    expect(rules).toMatch(/max-width:(3\d\d|4[0-4]\d)px/);
+    // Sem moldura 4:3 fixa: foto quadrada/retrato com contain dentro
+    // dela é exatamente o que gerava as faixas pretas laterais.
+    expect(rules).not.toContain("aspect-ratio:4 / 3");
+    expect(rules).not.toContain("aspect-ratio:4/3");
+  });
+});

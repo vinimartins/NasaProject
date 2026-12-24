@@ -198,9 +198,11 @@ export function AsteroidsTable() {
     setSort("date");
     setMaxLunar(0);
   }
-  /** Assistir: garante o objeto visível no radar 3D e anima o tempo da passagem. */
+  /** Assistir: anima o tempo da passagem SEM limpar os filtros —
+   * o item assistido já está no conjunto filtrado (faixa/detalhe
+   * seguem o filtro), e limpar fazia título/concordância voltarem
+   * ao estado sem filtro (defeito da revalidação da PR #35). */
   function watchApproach(item: Approach) {
-    clearFilters();
     setView("asteroids");
     setRadar3d(true);
     setSelected(item);
