@@ -103,6 +103,7 @@ export interface NasaImage {
   noteEn?: string;
   /** Largura real: o painel nunca amplia além dela (sem borrão). */
   width?: number;
+  height?: number;
 }
 
 export function curatedPlanetImage(nameEn: string): NasaImage | null {
@@ -110,7 +111,7 @@ export function curatedPlanetImage(nameEn: string): NasaImage | null {
   if (!c) return null;
   return {
     src: c.src, title: c.title, credit: c.credit, mission: c.mission,
-    notePt: c.notePt, noteEn: c.noteEn, width: c.width,
+    notePt: c.notePt, noteEn: c.noteEn, width: c.width, height: c.height,
     sourceUrl: `https://images.nasa.gov/details/${encodeURIComponent(c.nasaId)}`,
   };
 }
